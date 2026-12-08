@@ -1,0 +1,89 @@
+name: Dream Derby Pages
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'dream-derby-v191.part1'
+      - 'dream-derby-v191.part2'
+      - '.github/workflows/pages.yml'
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: dream-derby-pages
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reassemble and verify original package
+        run: |
+          set -eu
+          cat dream-derby-v191.part1 dream-derby-v191.part2 > /tmp/dream-derby.zip
+          echo '1da7d0848324f8b40769aa302e053a6fcefc4e54cd95f25ac8eb7341ad8776eb  /tmp/dream-derby.zip' | sha256sum -c -
+          unzip -tq /tmp/dream-derby.zip
+          unzip -q /tmp/dream-derby.zip -d /tmp/dream-derby
+          mkdir -p site
+          cp /tmp/dream-derby/index.html /tmp/dream-derby/voice_manifest17.js /tmp/dream-derby/voice_manifest18.js site/
+          cp -r /tmp/dream-derby/assets site/
+          touch site/.nojekyll
+          test -s site/index.html
+          test "$(find site/assets -type f | wc -l)" -eq 219
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
+  browser-smoke:
+    needs: deploy
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          npm install --no-save --ignore-scripts playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Verify published page in Chromium
+        env:
+          SITE_URL: https://drifttv5657.github.io/dream-derby/
+        run: |
+          node <<'JS'
+          const {chromium}=require('playwright');
+          (async()=>{
+            const browser=await chromium.launch({headless:true});
+            try {
+              for(const [name,viewport] of [['desktop',{width:1440,height:900}],['mobile',{width:390,height:844}]]){
+                const page=await browser.newPage({viewport});
+                const errors=[];
+                page.on('pageerror',e=>errors.push(e.message));
+                const response=await page.goto(process.env.SITE_URL,{waitUntil:'load',timeout:90000});
+                if(!response || !response.ok())throw Error('HTTP '+response?.status());
+                await page.locator('#start').waitFor({state:'visible'});
+                await page.locator('#bookOpen16').waitFor({state:'attached'});
+                await page.waitForTimeout(1500);
+                await page.screenshot({path:name+'.png',fullPage:true});
+                if(errors.length)throw Error(errors.join('\n'));
+                console.log(name+' smoke passed');
+                await page.close();
+              }
+            } finally {await browser.close();}
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-smoke-screenshots
+          path: '*.png'
+          if-no-files-found: ignore
