@@ -1,0 +1,90 @@
+name: v1.13 Dream Match character RUSH candidate
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/rush113.yml','patches/rush113.py','patches/rush113.js','patches/themes113.py','patches/browser113.cjs']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: rush113
+  cancel-in-progress: true
+jobs:
+  candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Retrieve verified integrated v1.12.1
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/48095237029" --jq '.conclusion' | grep -Fx success
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16184342276/zip" > /tmp/base.zip
+          echo '35e969336ffb6c126ac319c53b76cefc7b010dccf37c9e45bec1bb4ea848ac49  /tmp/base.zip' | sha256sum -c -
+          mkdir /tmp/rush
+          unzip -q /tmp/base.zip -d /tmp/rush
+      - name: Build nine instrumental sketches and presentation code
+        run: |
+          set -eu
+          npm install --no-save --ignore-scripts @ffmpeg-installer/linux-x64@4.1.0 playwright@1.56.1
+          mkdir /tmp/dd-bin
+          install -m 0755 node_modules/@ffmpeg-installer/linux-x64/ffmpeg /tmp/dd-bin/ffmpeg
+          export PATH="/tmp/dd-bin:$PATH"
+          python3 -m venv /tmp/rush-venv
+          /tmp/rush-venv/bin/pip install --timeout 20 --retries 2 numpy==2.2.6
+          /tmp/rush-venv/bin/python patches/themes113.py /tmp/rush
+          python3 patches/rush113.py /tmp/rush
+          node --check /tmp/rush/rush113.js
+          node <<'JS'
+          const a=require('node:assert/strict'),d=require('./patches/rush113.js');
+          let count=0,instant=0,opportunities=0;
+          for(const mode of ['normal','rush','upper','time'])for(let n=1;n<=9;n++)for(const hit of [false,true])for(const sudden of [false,true])for(let spin=0;spin<100;spin++){
+            const r=Object.freeze({n,hit,sudden,next:hit?([3,7,9].includes(n)?'upper':'rush'):'time'}),before=JSON.stringify(r);
+            for(let pick=0;pick<=9;pick++)a.equal(d.hero(pick,n),pick||n);
+            const i=d.instant(mode,r),c=d.chance(mode,r,spin);
+            a.equal(i,hit&&sudden&&n===7&&d.isRush(mode));
+            if(i)instant++;
+            if(c){a(d.isRush(mode)&&hit);a.equal(c.success,r.next==='upper');a.equal(c.next,r.next);opportunities++;}
+            a.equal(JSON.stringify(r),before);count++;
+          }
+          console.log(JSON.stringify({count,instant,opportunities}));
+          JS
+      - name: Install Chromium
+        run: npx playwright install chromium
+      - name: Browser integration and regression
+        env:
+          SITE_URL: http://127.0.0.1:8765/
+        run: |
+          set -eu
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory /tmp/rush >/tmp/http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS "$SITE_URL" -o /dev/null
+          node patches/browser113.cjs
+          node patches/browser110.cjs
+          node patches/browser111.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rush113-qa-results
+          path: |
+            rush113-results.json
+            browser-results.json
+            v111-results.json
+            *.png
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rush113-theme-audition
+          path: /tmp/rush/assets/rush113_*.ogg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rush113-candidate
+          path: /tmp/rush/
+          include-hidden-files: true
