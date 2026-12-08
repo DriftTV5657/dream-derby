@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/song111-release.yml','patches/song111_release.py']
+    paths: ['.github/workflows/song111-release.yml','patches/song111_release.py','patches/browser111.cjs','patches/reach111.js']
 permissions:
   contents: read
   actions: read
