@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   integration:
-    if: ${{ github.event_name != 'workflow_run' || (github.event.workflow_run.id == 48092694322 && github.event.workflow_run.conclusion == 'success') }}
+    if: ${{ github.event_name != 'workflow_run' || (github.event.workflow_run.id == 48094036965 && github.event.workflow_run.conclusion == 'success') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -26,12 +26,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/48092694322" > /tmp/song-run.json
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/48092694322/artifacts" > /tmp/song-artifacts.json
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/48094036965" > /tmp/song-run.json
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/48094036965/artifacts" > /tmp/song-artifacts.json
           python3 - <<'PY'
           import json,os,re
           r=json.load(open('/tmp/song-run.json'))
-          assert r['head_sha']=='9eb3b164410425ed185e861cb0a5f3b806b93625'
+          assert r['head_sha']=='b13dee6b1c46b0ac1baef28bd120aa33c90ebbb3'
           ready=r['status']=='completed' and r['conclusion']=='success'
           with open(os.environ['GITHUB_OUTPUT'],'a') as f:
               f.write('ready='+str(ready).lower()+'\n')
