@@ -30,5 +30,5 @@ assert 'dialogue112.js' in (motion/'index.html').read_text(encoding='utf8')
 for forbidden in ('vocal.wav','score.json','sing-query.json'):
     assert not any(motion.rglob(forbidden)),forbidden
 assert 'VOICEVOX:春日部つむぎ' in (motion/'SONG-CREDIT.txt').read_text(encoding='utf8')
-(motion/'candidate.json').write_text(json.dumps({'version':'1.12.1-candidate','song_run':48092694322,'motion_run':48092459933,'experimental_motion_default':False,'public':False})+'\n')
+(motion/'candidate.json').write_text(json.dumps({'version':'1.12.1-candidate','song_run':48094036965,'motion_run':48092459933,'experimental_motion_default':False,'public':False})+'\n')
 print('Combined verified media and dialogue/motion builds; original art unchanged.')
