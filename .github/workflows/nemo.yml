@@ -1,0 +1,69 @@
+name: Nemo voice production
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/nemo.yml']
+permissions:
+  contents: read
+concurrency:
+  group: nemo-voice-production
+  cancel-in-progress: false
+jobs:
+  generate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and extract source
+        run: |
+          cat dream-derby-v191.part1 dream-derby-v191.part2 > /tmp/dream-derby.zip
+          echo '1da7d0848324f8b40769aa302e053a6fcefc4e54cd95f25ac8eb7341ad8776eb  /tmp/dream-derby.zip' | sha256sum -c -
+          unzip -q /tmp/dream-derby.zip -d /tmp/dream-derby
+      - name: Start official Nemo CPU engine
+        run: |
+          set -eu
+          docker pull voicevox/voicevox_nemo_engine:cpu-latest
+          docker image inspect voicevox/voicevox_nemo_engine:cpu-latest --format '{{index .RepoDigests 0}}' | tee /tmp/engine-digest.txt
+          docker run -d --name nemo -p 127.0.0.1:50121:50021 -p 127.0.0.1:50122:50121 voicevox/voicevox_nemo_engine:cpu-latest
+          for i in $(seq 1 120); do
+            for port in 50121 50122; do
+              if curl -fsS --max-time 3 http://127.0.0.1:$port/speakers > /tmp/speakers.json; then
+                echo "NEMO_PORT=$port" >> "$GITHUB_ENV"
+                exit 0
+              fi
+            done
+            sleep 2
+          done
+          docker logs nemo
+          exit 1
+      - name: Generate audition samples
+        working-directory: /tmp/dream-derby
+        run: |
+          python3 voice_setup.py --port "$NEMO_PORT" --samples
+          mkdir -p /tmp/audition/assets
+          cp -r assets/voice17 assets/voice18 /tmp/audition/assets/
+          cp voice_manifest17.js voice_manifest18.js voice_lines17.json voice_lines18.json /tmp/audition/
+          cp /tmp/engine-digest.txt /tmp/speakers.json /tmp/audition/
+          printf 'VOICEVOX Nemo\nhttps://voicevox.hiroshiba.jp/nemo/term/\n仮配役・聴感未承認\n' > /tmp/audition/CREDIT.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nemo-audition
+          path: /tmp/audition/
+      - name: Generate complete dialogue library
+        working-directory: /tmp/dream-derby
+        run: |
+          python3 voice_setup.py --port "$NEMO_PORT"
+          mkdir -p /tmp/voice-production/assets
+          cp -r assets/voice17 assets/voice18 /tmp/voice-production/assets/
+          cp voice_manifest17.js voice_manifest18.js voice_lines17.json voice_lines18.json /tmp/voice-production/
+          cp /tmp/engine-digest.txt /tmp/speakers.json /tmp/voice-production/
+          cp /tmp/audition/CREDIT.txt /tmp/voice-production/
+          python3 voice_setup.py --status | tee /tmp/voice-production/validation.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nemo-455-voices
+          path: /tmp/voice-production/
+      - name: Capture engine logs
+        if: always()
+        run: docker logs --tail 100 nemo || true
