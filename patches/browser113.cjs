@@ -57,19 +57,30 @@ const {chromium}=require('playwright'),a=require('node:assert/strict'),fs=requir
   a(await p.evaluate(()=>DD113Trace().some(e=>e.type==='hero'&&e.n===8&&e.actual===1&&!e.hit)));
   const final=await p.evaluate(()=>qa113.snapshot());a.equal(final.balls,500-final.fired+final.paidBalls);
   const media=await p.evaluate(async()=>{
-    const result=[];for(let n=1;n<=9;n++){const el=new Audio('assets/rush113_'+n+'.ogg');el.muted=true;
+    const result=[],ctx=new AudioContext();
+    try{for(let n=1;n<=9;n++){
+      const path='assets/rush113_'+n+'.ogg';
+      const response=await fetch(path);if(!response.ok)throw Error('theme '+n+' fetch '+response.status);
+      const decoded=await ctx.decodeAudioData(await response.arrayBuffer());
+      const el=new Audio(path);el.muted=true;
       try{
         await Promise.race([el.play(),new Promise((_,reject)=>setTimeout(()=>reject(Error('theme '+n+' play timeout')),10000))]);
         await new Promise((resolve,reject)=>{
           const timer=setInterval(()=>{if(el.currentTime>.1&&Number.isFinite(el.duration)){clearInterval(timer);clearTimeout(deadline);resolve();}},50);
           const deadline=setTimeout(()=>{clearInterval(timer);reject(Error('theme '+n+' playback clock did not advance: '+el.currentTime+' / '+el.duration));},8000);
         });
-        result.push({n,time:el.currentTime,duration:el.duration});
+        result.push({n,time:el.currentTime,streamDuration:el.duration,duration:decoded.duration,samples:decoded.length,sampleRate:decoded.sampleRate});
       }
       finally{el.pause();el.removeAttribute('src');el.load();}
-    }return result;
+    }}finally{await ctx.close();}return result;
   });
-  a(media.every(x=>x.time>.1&&x.duration>10),JSON.stringify(media));
+  const bpms=[144,116,168,104,138,132,100,128,126];
+  a.equal(media.length,9);
+  for(const x of media){
+    const expected=32*60/bpms[x.n-1];
+    a(x.time>.1&&Math.abs(x.duration-expected)<.15,'theme '+x.n+' full decoded duration differs from 8 bars: '+JSON.stringify(x));
+  }
+  console.log(JSON.stringify({viewport,media}));
   a.deepEqual(errors,[]);
   a(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
   rows.push({viewport,rounds:[r1,r2],final,media,trace:await p.evaluate(()=>DD113Trace())});
