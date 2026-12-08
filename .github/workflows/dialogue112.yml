@@ -1,0 +1,90 @@
+name: v1.12.1 nine horse dialogue integration
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/dialogue112.yml','patches/dialogue112.js']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  dialogue:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Assemble isolated verified scene build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16182760533/zip" > /tmp/base.zip
+          echo '4879215a909b6f1887b90923a07ec3e6c5a9a5d9e83f96fcfe6ac2728f1d3cb2  /tmp/base.zip' | sha256sum -c -
+          mkdir /tmp/dialogue
+          unzip -q /tmp/base.zip -d /tmp/dialogue
+          cp patches/dialogue112.js /tmp/dialogue/
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('/tmp/dialogue/reach111.js')
+          s=p.read_text()
+          old="sub.textContent=names[k]+'「'+t+'」';charVoice13(k,t,'reach');await sleep(1500);"
+          assert s.count(old)==1
+          p.write_text(s.replace(old,"await DD112Dialogue.line(k,t,k===n?a:c,k===n?c:a,k===n?b:n,sub);"))
+          p=Path('/tmp/dialogue/index.html');s=p.read_text()
+          assert s.count('<script src="reach111.js"></script>')==1
+          p.write_text(s.replace('<script src="reach111.js"></script>','<script src="dialogue112.js"></script><script src="reach111.js"></script>'))
+          for n in range(1,10):
+              for prefix in ['front13','blink16','talk16','both16']:
+                  assert (p.parent/'assets'/f'{prefix}_{n}.webp').is_file(), (prefix,n)
+          PY
+          node --check /tmp/dialogue/dialogue112.js
+          node --check /tmp/dialogue/reach111.js
+      - name: Install Chromium
+        run: |
+          npm install --no-save --ignore-scripts playwright@1.56.1
+          npx playwright install chromium
+      - name: Verify all nine conversations in desktop and mobile
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory /tmp/dialogue >/tmp/http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8765/ -o /dev/null
+          node <<'JS'
+          const {chromium}=require('playwright'),a=require('node:assert/strict'),fs=require('node:fs');
+          (async()=>{const b=await chromium.launch({headless:true,args:['--autoplay-policy=no-user-gesture-required']});const result=[];
+          try{for(const viewport of [{width:1440,height:900},{width:390,height:844}]){
+            const p=await b.newPage({viewport});const errors=[];p.on('pageerror',e=>errors.push(String(e)));
+            await p.goto('http://127.0.0.1:8765/');
+            await p.evaluate(()=>{$('motion09').checked=false;$('music').checked=false;$('sound').checked=false;$('voice').checked=true;$('faceOn16').checked=true;$('speed').value='.45';});
+            const before=await p.evaluate(()=>({state:JSON.stringify(state),fired,paidBalls,queue:queue.length}));
+            for(let n=1;n<=9;n++){
+              await p.locator('#dd111Horse').selectOption(String(n));await p.locator('#dd111Pick').selectOption('dialog');
+              const prev=await p.evaluate(()=>DD112DialogueTrace().filter(e=>e.type==='line-end').length);
+              await p.locator('#dd111Demo').click();
+              await p.waitForFunction(prev=>DD112DialogueTrace().filter(e=>e.type==='line-end').length>=prev+2,prev,{timeout:30000});
+              await p.waitForFunction(()=>!busy&&!$('dd111Stage').classList.contains('on'),{},{timeout:15000});
+            }
+            const trace=await p.evaluate(()=>DD112DialogueTrace());
+            a.equal(new Set(trace.filter(e=>e.type==='line-end'&&e.heard).map(e=>e.n)).size,9);
+            a.equal(new Set(trace.filter(e=>e.type==='face'&&e.pose==='talk').map(e=>e.n)).size,9);
+            a.equal(trace.filter(e=>e.type==='fallback').length,0);
+            const after=await p.evaluate(()=>({state:JSON.stringify(state),fired,paidBalls,queue:queue.length}));
+            a.deepEqual(after,before);a.deepEqual(errors,[]);
+            result.push({viewport,speakers:9,lines:18,audioDriven:true,stateUnchanged:true});await p.close();
+          }}finally{await b.close();fs.writeFileSync('dialogue112-results.json',JSON.stringify(result,null,2));}
+          })().catch(e=>{console.error(e);process.exitCode=1;});
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dialogue112-results
+          path: dialogue112-results.json
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dialogue112-test-build
+          path: /tmp/dialogue/
+          include-hidden-files: true
