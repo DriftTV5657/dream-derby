@@ -2,7 +2,7 @@ name: Dream Derby Pages
 on:
   workflow_dispatch:
   workflow_run:
-    workflows: ["v1.11 presentation candidate", "v1.11.1 song integration candidate"]
+    workflows: ["v1.11 presentation candidate", "v1.11.1 song integration candidate", "v1.13 Dream Match character RUSH candidate"]
     types: [completed]
   push:
     branches: [main]
@@ -17,7 +17,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   approved:
-    if: ${{ github.event_name != 'workflow_run' || ((github.event.workflow_run.id == 48081935014 || github.event.workflow_run.id == 48094036965) && github.event.workflow_run.conclusion == 'success') }}
+    if: ${{ github.event_name != 'workflow_run' || ((github.event.workflow_run.id == 48081935014 || github.event.workflow_run.id == 48094036965 || github.event.workflow_run.id == 48102633717) && github.event.workflow_run.conclusion == 'success') }}
     runs-on: ubuntu-24.04
     outputs:
       ready: ${{ steps.check.outputs.ready }}
@@ -31,13 +31,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          for id in 48094036965 48081935014; do
+          for id in 48102633717 48094036965 48081935014; do
             gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" > "/tmp/run-$id.json"
             gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/artifacts" > "/tmp/artifacts-$id.json"
           done
           python3 - <<'PY'
           import os,json,re
           candidates=[
+              (48102633717,'68201a0c7e27223f5d49dd9bad692c29187571cc','rush113-candidate','1.13'),
               (48094036965,'b13dee6b1c46b0ac1baef28bd120aa33c90ebbb3','v1111-site-validated','1.11.1'),
               (48081935014,'c6609de8e5d4c306bd3ac0df0116e2e1f6a77d8a','v111-site-validated-no-new-song','1.11'),
           ]
@@ -81,7 +82,7 @@ jobs:
           test -s site/reach110.js
           test -f site/.nojekyll
           test -s site/NEMO-CREDIT.txt
-          if [ "$VERSION" = '1.11.1' ]; then
+          if [ "$VERSION" = '1.11.1' ] || [ "$VERSION" = '1.13' ]; then
             test -s site/assets/theme16_new_song.ogg
             test -s site/assets/opening16_new_song.webm
             grep -Fq 'VOICEVOX:春日部つむぎ' site/SONG-CREDIT.txt
@@ -90,6 +91,16 @@ jobs:
           else
             test ! -e site/assets/theme16_new_song.ogg
             test ! -e site/assets/opening16_new_song.webm
+          fi
+          if [ "$VERSION" = '1.13' ]; then
+            test -s site/rush113.js
+            test -s site/dialogue112.js
+            grep -Fq 'INSTANT_777_RATE=0.005' site/rush113.js
+            for n in $(seq 1 9); do
+              test -s "site/assets/rush113_$n.ogg"
+              test -s "site/assets/horse112_local_$n.webp"
+            done
+            rm -f site/candidate.json
           fi
           grep -Fq '無料・課金なし・換金なし。玉・払い出しは仮想データです。' site/index.html
           grep -Fq 'VOICEVOX Nemo' site/index.html
@@ -136,13 +147,16 @@ jobs:
       - name: Install Chromium
         run: |
           npm install --no-save --ignore-scripts playwright@1.56.1
-          npx playwright install --with-deps chromium
+          npx playwright install chromium
       - name: Verify deployed release
         env:
           SITE_URL: https://drifttv5657.github.io/dream-derby/
         run: |
           node patches/browser110.cjs
-          if [ "${{ needs.approved.outputs.version }}" = '1.11.1' ]; then
+          if [ "${{ needs.approved.outputs.version }}" = '1.13' ]; then
+            node patches/browser111.cjs
+            node patches/browser113.cjs
+          elif [ "${{ needs.approved.outputs.version }}" = '1.11.1' ]; then
             node patches/browser111.cjs
           else
             node qa/browser111-public.cjs
@@ -150,9 +164,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: public-v111-browser-results
+          name: public-browser-results
           path: |
             *.png
             browser-results.json
             v111-results.json
+            rush113-results.json
           if-no-files-found: ignore
