@@ -110,7 +110,26 @@ for song in songs:
    w.setnchannels(2);w.setsampwidth(2);w.setframerate(rate);w.writeframes((mix*32767).astype('<i2').tobytes())
   query=json.loads(req('/sing_frame_audio_query',6000,{'notes':notes}))
   vocal.write_bytes(req('/frame_synthesis',3008,query))
-  subprocess.run(['ffmpeg','-nostdin','-v','error','-y','-i',str(back),'-i',str(vocal),'-filter_complex','[0:a]volume=0.78[bg];[1:a]highpass=f=80,acompressor=threshold=0.12:ratio=2:attack=15:release=100,volume=1.1,aformat=channel_layouts=stereo[v];[bg][v]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.93','-c:a','libvorbis','-q:a','5',str(dest)],check=True)
+  # Use explicitly resampled PCM for the mix instead of amix's
+  # version-dependent normalization option. Preserve the full backing length.
+  pcm=subprocess.check_output(['ffmpeg','-nostdin','-v','error','-i',str(vocal),'-af','highpass=f=80,acompressor=threshold=0.12:ratio=2:attack=15:release=100','-ac','2','-ar',str(rate),'-f','f32le','-'])
+  voice=np.frombuffer(pcm,dtype='<f4').reshape(-1,2)
+  assert np.isfinite(voice).all()
+  assert abs(len(voice)/rate-total*beat)<.4,(n,len(voice)/rate,total*beat)
+  active_voice=voice[round(16*beat*rate):round(80*beat*rate)]
+  voice_rms=float(np.sqrt(np.mean(active_voice**2)))
+  assert voice_rms>.0001,(n,voice_rms)
+  combined=mix*.78
+  count=min(len(voice),length)
+  combined[:count]+=voice[:count]*1.1
+  peak=float(np.max(np.abs(combined)))
+  combined*=min(1,.93/max(peak,.001))
+  combined[:fade]*=np.linspace(0,1,fade)[:,None]
+  combined[-fade:]*=np.linspace(1,0,fade)[:,None]
+  finished=tmp/'mix.wav'
+  with wave.open(str(finished),'wb') as w:
+   w.setnchannels(2);w.setsampwidth(2);w.setframerate(rate);w.writeframes((combined*32767).astype('<i2').tobytes())
+  subprocess.run(['ffmpeg','-nostdin','-v','error','-y','-i',str(finished),'-c:a','libvorbis','-q:a','5',str(dest)],check=True)
   with wave.open(str(vocal),'rb') as w:
    actual=w.getnframes()/w.getframerate()
    assert abs(actual-total*beat)<.4,(n,actual,total*beat)
@@ -120,8 +139,9 @@ for song in songs:
  assert abs(dur-total*beat)<.15,(n,dur,total*beat)
  assert np.isfinite(samples).all() and .015<float(np.sqrt(np.mean(samples*samples)))<.7
  assert float(np.max(np.abs(samples)))<1.05
- row={'n':n,'title':song['title'],'bpm':bpm,'duration':round(dur,3),'sections':['intro','A','B','chorus','outro'],'sha256':hashlib.sha256(dest.read_bytes()).hexdigest(),'bytes':dest.stat().st_size,'vocal':'VOICEVOX:春日部つむぎ'}
+ row={'n':n,'title':song['title'],'bpm':bpm,'duration':round(dur,3),'sections':['intro','A','B','chorus','outro'],'sha256':hashlib.sha256(dest.read_bytes()).hexdigest(),'bytes':dest.stat().st_size,'vocal':'VOICEVOX:春日部つむぎ','vocal_rms':round(voice_rms,6),'mix_peak':round(float(np.max(np.abs(combined))),6)}
  report.append(row);print(json.dumps(row,ensure_ascii=False),flush=True)
+ (out/'character114-report.json').write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf8')
 (out/'character114-report.json').write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf8')
 (out/'LYRICS.txt').write_text('\n\n'.join(s['title']+'\n'+'\n'.join(s['lyrics']) for s in songs)+'\n',encoding='utf8')
 (out/'CREDIT.txt').write_text('全9曲 オリジナル歌唱試作\n歌唱：VOICEVOX:春日部つむぎ\n発声・音高データ：VOICEVOX:波音リツ\n完成ミックスの試聴用。音声素材としての再配布・自作発言は禁止。聴感審査前。\nhttps://voicevox.hiroshiba.jp/term/\n',encoding='utf8')
