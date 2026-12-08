@@ -2,7 +2,14 @@
 const DD113=(()=>{
  const isRush=m=>m==='rush'||m==='upper';
  const hero=(pick,n)=>Number.isInteger(pick)&&pick>=1&&pick<=9?pick:n;
- const instant=(mode,d)=>isRush(mode)&&d.hit===true&&d.n===7&&d.sudden===true;
+ const INSTANT_777_RATE=0.005;
+ // A separate presentation-only sample, taken only for an already determined
+ // RUSH 777 win. Crypto randomness avoids consuming the lottery PRNG.
+ const instant=(mode,d,sample)=>{
+  if(!isRush(mode)||d.hit!==true||d.n!==7)return false;
+  const u=sample===undefined?globalThis.crypto.getRandomValues(new Uint32Array(1))[0]/4294967296:sample;
+  return Number.isFinite(u)&&u>=0&&u<INSTANT_777_RATE;
+ };
  function chance(mode,d,spin){
   if(!isRush(mode)||!d.hit)return null;
   // Presentation sampling from already fixed spin identity, not a new draw.
@@ -11,7 +18,7 @@ const DD113=(()=>{
   return {kind:mode==='upper'?'continue':'promote',success:d.next==='upper',next:d.next};
  }
  const titles=['小さな蹄、大きな夢','夢の向こう側へ','桜色の約束','LIGHTNING RUN','大地を蹴って','Shooting Star!!','王者の証明','奇跡のその先へ','月影の疾走','蒼き地平線'];
- return {isRush,hero,instant,chance,titles};
+ return {isRush,hero,instant,chance,titles,INSTANT_777_RATE};
 })();
 if(typeof module!=='undefined')module.exports=DD113;
 if(typeof document!=='undefined'){
