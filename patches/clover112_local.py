@@ -35,5 +35,9 @@ with Image.open(dest) as decoded:
     assert decoded.n_frames==12
     for i in range(12):
         decoded.seek(i)
-        assert np.array_equal(np.asarray(decoded.convert('RGBA'))[protect],np.asarray(im)[protect])
+        frame=np.asarray(decoded.convert('RGBA')); original=np.asarray(im)
+        # WebP may canonicalize RGB under fully transparent pixels. Preserve alpha and every visible protected pixel.
+        assert np.array_equal(frame[:,:,3][protect],original[:,:,3][protect])
+        visible=protect & (original[:,:,3]>0)
+        assert np.array_equal(frame[visible],original[visible])
 print(json.dumps({'frames':12,'protected_pixels':int(protect.sum()),'source_unchanged':hashlib.sha256((root/'assets/race12_1_still.webp').read_bytes()).hexdigest()==hashlib.sha256(raw).hexdigest(),'output':str(dest)}))
