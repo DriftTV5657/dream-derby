@@ -1,0 +1,92 @@
+name: v1.11 presentation candidate
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/reach111.yml','patches/reach111.js','patches/v111.py','patches/browser111.cjs']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: reach111-validation
+  cancel-in-progress: false
+jobs:
+  candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify source artifact and fetch exact validated v1.10
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/48049651022" --jq '.conclusion' | grep -Fx success
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16162583267/zip" > /tmp/base.zip
+          echo '1fc871f353d6e6e2d53b42d118241241de9d02bd5700e3d02c3edec396a24160  /tmp/base.zip' | sha256sum -c -
+          mkdir /tmp/candidate
+          unzip -q /tmp/base.zip -d /tmp/candidate
+      - uses: actions/download-artifact@v4
+        with:
+          name: theme-song-audition
+          run-id: 48042418565
+          github-token: ${{ github.token }}
+          path: /tmp/song
+      - name: Build candidate
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg
+          python3 patches/v111.py /tmp/candidate /tmp/song
+          node --check /tmp/candidate/reach111.js
+      - name: Check immutable outcome and presentation plans
+        run: |
+          node <<'JS'
+          const assert=require('node:assert/strict');
+          const d=require('./patches/reach111.js');
+          let count=0;
+          for(let i=0;i<1000;i++)for(let n=1;n<=9;n++)for(const [reach,hit] of [[false,false],[true,false],[true,true]]){
+            const t=Object.freeze({n,reach,hit});
+            const p=d.plan(t,i%7);
+            assert(!p.revival||hit);
+            assert(reach||Object.values(p).every(v=>!v));
+            assert(Object.values(d.plan(t,i%7,Math.random,true)).every(v=>!v));
+            count++;
+          }
+          assert.equal(d.returns.length,9);
+          console.log('PASS '+count+' immutable presentation plans');
+          JS
+      - name: Install Chromium
+        run: |
+          npm install --no-save --ignore-scripts playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Browser regression and new presentations
+        env:
+          SITE_URL: http://127.0.0.1:8765/
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory /tmp/candidate >/tmp/http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS "$SITE_URL" -o /dev/null
+          node patches/browser110.cjs
+          node patches/browser111.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v111-qa-results
+          path: |
+            browser-results.json
+            v111-results.json
+            *.png
+          if-no-files-found: ignore
+      - name: Package only passing candidate, excluding unapproved song
+        run: |
+          rm /tmp/candidate/assets/theme16_new_song.ogg /tmp/candidate/assets/opening16_new_song.webm /tmp/candidate/SONG-CREDIT.txt
+          cp patches/reach111.js /tmp/candidate/reach111.js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v111-site-validated-no-new-song
+          path: /tmp/candidate/
+          include-hidden-files: true
