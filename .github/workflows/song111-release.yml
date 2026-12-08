@@ -39,12 +39,14 @@ jobs:
         run: |
           npm install --no-save --ignore-scripts @ffmpeg-installer/linux-x64@4.1.0 @ffprobe-installer/linux-x64@5.2.0 playwright@1.56.1
           mkdir -p /tmp/dd-bin
-          ln -s "$PWD/node_modules/@ffmpeg-installer/linux-x64/ffmpeg" /tmp/dd-bin/ffmpeg
-          ln -s "$PWD/node_modules/@ffprobe-installer/linux-x64/ffprobe" /tmp/dd-bin/ffprobe
+          install -m 0755 "$PWD/node_modules/@ffmpeg-installer/linux-x64/ffmpeg" /tmp/dd-bin/ffmpeg
+          install -m 0755 "$PWD/node_modules/@ffprobe-installer/linux-x64/ffprobe" /tmp/dd-bin/ffprobe
+          test -x /tmp/dd-bin/ffmpeg
+          test -x /tmp/dd-bin/ffprobe
           export PATH="/tmp/dd-bin:$PATH"
           echo /tmp/dd-bin >> "$GITHUB_PATH"
-          ffmpeg -version | head -1
-          ffprobe -version | head -1
+          ffmpeg -version
+          ffprobe -version
           python3 patches/v111.py /tmp/candidate /tmp/song
           node --check /tmp/candidate/reach111.js
       - name: Check immutable outcome and presentation plans
@@ -94,7 +96,14 @@ jobs:
           grep -Fq 'VOICEVOX:波音リツ' /tmp/candidate/SONG-CREDIT.txt
           test -s /tmp/candidate/assets/theme16_new_song.ogg
           test -s /tmp/candidate/assets/opening16_new_song.webm
-          ffprobe -v error -show_entries format=duration /tmp/candidate/assets/opening16_new_song.webm
+          /tmp/dd-bin/ffprobe -v error -show_entries format=duration:stream=codec_type -of json /tmp/candidate/assets/opening16_new_song.webm > /tmp/song-media-check.json
+          python3 - <<'PY'
+          import json
+          d=json.load(open('/tmp/song-media-check.json'))
+          assert 30 <= float(d['format']['duration']) <= 35, d
+          assert {s['codec_type'] for s in d['streams']} >= {'video','audio'}, d
+          print(json.dumps(d))
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: v1111-site-validated
