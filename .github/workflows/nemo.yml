@@ -37,10 +37,42 @@ jobs:
           done
           docker logs nemo
           exit 1
+      - name: Resolve live speaker metadata by name and official style ID
+        working-directory: /tmp/dream-derby
+        run: |
+          python3 - <<'PY'
+          import json, re, unicodedata
+          from pathlib import Path
+          live=json.loads(Path('/tmp/speakers.json').read_text())
+          expected={10005:'女声1',10007:'女声2',10004:'女声3',10003:'女声4',10008:'女声5',10006:'女声6',10001:'男声1',10000:'男声2',10002:'男声3'}
+          by_name={}
+          for c in live:
+              for st in c['styles']:
+                  print(c['name'], st, flush=True)
+                  if st.get('type') not in (None,'talk'): continue
+                  label=unicodedata.normalize('NFKC',c['name']+' '+st['name'])
+                  found=re.findall(r'[男女]声\s*[1-6]',label)
+                  for name in found:
+                      key=re.sub(r'\s+','',name)
+                      if key in expected.values():
+                          if key in by_name and by_name[key]!=st['id']: raise ValueError('ambiguous '+key)
+                          by_name[key]=st['id']
+          if set(by_name)!=set(expected.values()):
+              raise RuntimeError('Live Nemo voices did not match all nine official labels: '+repr(by_name))
+          mapping={k:by_name[v] for k,v in expected.items()}
+          print('Verified live mapping',mapping,flush=True)
+          for name,group in [('voice_lines17.json','cast'),('voice_lines18.json','roles')]:
+              path=Path(name); data=json.loads(path.read_text())
+              rows=data[group][1:] if group=='cast' else data[group].values()
+              for c in rows:
+                  c['speaker']=mapping[c['speaker']]
+              path.write_text(json.dumps(data,ensure_ascii=False,indent=2),encoding='utf-8')
+          PY
       - name: Generate audition samples
         working-directory: /tmp/dream-derby
         run: |
-          python3 voice_setup.py --port "$NEMO_PORT" --samples
+          python3 generate_voices.py --port "$NEMO_PORT" --samples
+          python3 generate_narration.py --port "$NEMO_PORT" --samples
           mkdir -p /tmp/audition/assets
           cp -r assets/voice17 assets/voice18 /tmp/audition/assets/
           cp voice_manifest17.js voice_manifest18.js voice_lines17.json voice_lines18.json /tmp/audition/
@@ -53,13 +85,15 @@ jobs:
       - name: Generate complete dialogue library
         working-directory: /tmp/dream-derby
         run: |
-          python3 voice_setup.py --port "$NEMO_PORT"
+          python3 generate_voices.py --port "$NEMO_PORT"
+          python3 generate_narration.py --port "$NEMO_PORT"
           mkdir -p /tmp/voice-production/assets
           cp -r assets/voice17 assets/voice18 /tmp/voice-production/assets/
           cp voice_manifest17.js voice_manifest18.js voice_lines17.json voice_lines18.json /tmp/voice-production/
           cp /tmp/engine-digest.txt /tmp/speakers.json /tmp/voice-production/
           cp /tmp/audition/CREDIT.txt /tmp/voice-production/
           python3 voice_setup.py --status | tee /tmp/voice-production/validation.txt
+          grep -Fq "合計: 455/455 件" /tmp/voice-production/validation.txt
       - uses: actions/upload-artifact@v4
         with:
           name: nemo-455-voices
