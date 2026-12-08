@@ -7,6 +7,7 @@ on:
       - 'dream-derby-v191.part1'
       - 'dream-derby-v191.part2'
       - '.github/workflows/pages.yml'
+      - 'qa/**'
 permissions:
   contents: read
   pages: write
@@ -35,7 +36,14 @@ jobs:
           cp -r /tmp/dream-derby/assets site/
           touch site/.nojekyll
           test -s site/index.html
+          grep -Fq '無料・課金なし・換金なし。玉・払い出しは仮想データです。' site/index.html
+          node /tmp/dream-derby/qa_core.js > /tmp/core-results.json
+          cat /tmp/core-results.json
           test "$(find site/assets -type f | wc -l)" -eq 219
+      - uses: actions/upload-artifact@v4
+        with:
+          name: core-regression-results
+          path: /tmp/core-results.json
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
@@ -45,45 +53,28 @@ jobs:
         uses: actions/deploy-pages@v4
   browser-smoke:
     needs: deploy
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
     permissions:
       contents: read
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: |
+      - name: Install browser on supported OS
+        run: |
           npm install --no-save --ignore-scripts playwright@1.56.1
           npx playwright install --with-deps chromium
-      - name: Verify published page in Chromium
+      - name: Verify published game in Chromium
         env:
           SITE_URL: https://drifttv5657.github.io/dream-derby/
-        run: |
-          node <<'JS'
-          const {chromium}=require('playwright');
-          (async()=>{
-            const browser=await chromium.launch({headless:true});
-            try {
-              for(const [name,viewport] of [['desktop',{width:1440,height:900}],['mobile',{width:390,height:844}]]){
-                const page=await browser.newPage({viewport});
-                const errors=[];
-                page.on('pageerror',e=>errors.push(e.message));
-                const response=await page.goto(process.env.SITE_URL,{waitUntil:'load',timeout:90000});
-                if(!response || !response.ok())throw Error('HTTP '+response?.status());
-                await page.locator('#start').waitFor({state:'visible'});
-                await page.locator('#bookOpen16').waitFor({state:'attached'});
-                await page.waitForTimeout(1500);
-                await page.screenshot({path:name+'.png',fullPage:true});
-                if(errors.length)throw Error(errors.join('\n'));
-                console.log(name+' smoke passed');
-                await page.close();
-              }
-            } finally {await browser.close();}
-          })().catch(e=>{console.error(e);process.exit(1)});
-          JS
+        run: node qa/browser-smoke.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: browser-smoke-screenshots
-          path: '*.png'
+          name: browser-test-results
+          path: |
+            *.png
+            browser-results.json
           if-no-files-found: ignore
