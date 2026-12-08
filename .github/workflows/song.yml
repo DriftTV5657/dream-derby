@@ -1,0 +1,42 @@
+name: Original theme singing audition
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/song.yml','patches/song_candidate.py']
+permissions:
+  contents: read
+jobs:
+  song:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify original score and backing package
+        run: |
+          cat dream-derby-v191.part1 dream-derby-v191.part2 > /tmp/dream-derby.zip
+          echo '1da7d0848324f8b40769aa302e053a6fcefc4e54cd95f25ac8eb7341ad8776eb  /tmp/dream-derby.zip' | sha256sum -c -
+          unzip -q /tmp/dream-derby.zip -d /tmp/dream-derby
+      - name: Start VOICEVOX song engine
+        run: |
+          docker pull voicevox/voicevox_engine:cpu-latest
+          docker image inspect voicevox/voicevox_engine:cpu-latest --format '{{index .RepoDigests 0}}'
+          docker run -d --name song-engine -p 127.0.0.1:50021:50021 voicevox/voicevox_engine:cpu-latest
+          for i in $(seq 1 150); do
+            if curl -fsS --max-time 3 http://127.0.0.1:50021/singers >/tmp/singers.json; then exit 0; fi
+            sleep 2
+          done
+          exit 1
+      - name: Render vocal and mix
+        run: |
+          python3 patches/song_candidate.py /tmp/dream-derby /tmp/song 50021
+          ffprobe -v error -show_entries format=duration -of json /tmp/song/theme_song_candidate.ogg
+          ffmpeg -v error -i /tmp/song/theme_song_candidate.ogg -f null -
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: theme-song-audition
+          path: /tmp/song/
+      - name: Capture engine errors
+        if: always()
+        run: docker logs --tail 100 song-engine || true
