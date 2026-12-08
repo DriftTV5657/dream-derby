@@ -2,7 +2,7 @@ name: Dream Derby Pages
 on:
   workflow_dispatch:
   workflow_run:
-    workflows: ["v1.11 presentation candidate", "v1.11.1 song integration candidate", "v1.13 Dream Match character RUSH candidate", "v1.14 vocal RUSH integration candidate"]
+    workflows: ["v1.11 presentation candidate", "v1.11.1 song integration candidate", "v1.13 Dream Match character RUSH candidate", "v1.14 vocal RUSH integration candidate", "v1.14.1 recovery and reset candidate"]
     types: [completed]
   push:
     branches: [main]
@@ -17,7 +17,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   approved:
-    if: ${{ github.event_name != 'workflow_run' || ((github.event.workflow_run.id == 48081935014 || github.event.workflow_run.id == 48094036965 || github.event.workflow_run.id == 48103296993 || github.event.workflow_run.id == 48114545282) && github.event.workflow_run.conclusion == 'success') }}
+    if: ${{ github.event_name != 'workflow_run' || ((github.event.workflow_run.id == 48081935014 || github.event.workflow_run.id == 48094036965 || github.event.workflow_run.id == 48103296993 || github.event.workflow_run.id == 48114545282 || github.event.workflow_run.id == 48117788928) && github.event.workflow_run.conclusion == 'success') }}
     runs-on: ubuntu-24.04
     outputs:
       ready: ${{ steps.check.outputs.ready }}
@@ -31,13 +31,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          for id in 48114545282 48103296993 48094036965 48081935014; do
+          for id in 48117788928 48114545282 48103296993 48094036965 48081935014; do
             gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" > "/tmp/run-$id.json"
             gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/artifacts" > "/tmp/artifacts-$id.json"
           done
           python3 - <<'PY'
           import os,json,re
           candidates=[
+              (48117788928,'1ee8ff0c8e907f32afa955465956f5e727478206','recovery115-candidate','1.14.1'),
               (48114545282,'f69894e1d43b8d7cbc3c96ffee145e00b3bb007d','vocal114-integrated-candidate','1.14'),
               (48103296993,'197e362cd230a2be663570ec89ad2fcf427f452a','rush113-candidate','1.13'),
               (48094036965,'b13dee6b1c46b0ac1baef28bd120aa33c90ebbb3','v1111-site-validated','1.11.1'),
@@ -87,7 +88,7 @@ jobs:
           test -s site/reach110.js
           test -f site/.nojekyll
           test -s site/NEMO-CREDIT.txt
-          if [ "$VERSION" = '1.11.1' ] || [ "$VERSION" = '1.13' ] || [ "$VERSION" = '1.14' ]; then
+          if [ "$VERSION" = '1.11.1' ] || [ "$VERSION" = '1.13' ] || [ "$VERSION" = '1.14' ] || [ "$VERSION" = '1.14.1' ]; then
             test -s site/assets/theme16_new_song.ogg
             test -s site/assets/opening16_new_song.webm
             grep -Fq 'VOICEVOX:春日部つむぎ' site/SONG-CREDIT.txt
@@ -97,7 +98,7 @@ jobs:
             test ! -e site/assets/theme16_new_song.ogg
             test ! -e site/assets/opening16_new_song.webm
           fi
-          if [ "$VERSION" = '1.13' ] || [ "$VERSION" = '1.14' ]; then
+          if [ "$VERSION" = '1.13' ] || [ "$VERSION" = '1.14' ] || [ "$VERSION" = '1.14.1' ]; then
             test -s site/rush113.js
             test -s site/dialogue112.js
             grep -Fq 'INSTANT_777_RATE=0.005' site/rush113.js
@@ -107,7 +108,7 @@ jobs:
             done
             rm -f site/candidate.json
           fi
-          if [ "$VERSION" = '1.14' ]; then
+          if [ "$VERSION" = '1.14' ] || [ "$VERSION" = '1.14.1' ]; then
             test -s site/CHARACTER-SONG-LYRICS.txt
             grep -Fq 'VOICEVOX:春日部つむぎ' site/CHARACTER-SONG-CREDIT.txt
             grep -Fq 'VOICEVOX:波音リツ' site/CHARACTER-SONG-CREDIT.txt
@@ -123,6 +124,12 @@ jobs:
               f=p/'assets'/f"rush114_{r['n']}.ogg"
               assert hashlib.sha256(f.read_bytes()).hexdigest()==r['sha256']
           PY
+          fi
+          if [ "$VERSION" = '1.14.1' ]; then
+            test -s site/recovery115.js
+            grep -Fq 'recovery115.js' site/index.html
+            grep -Fq 'dd115Reset' site/recovery115.js
+            grep -Fq 'dd115Resume' site/recovery115.js
           fi
           grep -Fq '無料・課金なし・換金なし。玉・払い出しは仮想データです。' site/index.html
           grep -Fq 'VOICEVOX Nemo' site/index.html
@@ -175,7 +182,11 @@ jobs:
           SITE_URL: https://drifttv5657.github.io/dream-derby/
         run: |
           node patches/browser110.cjs
-          if [ "${{ needs.approved.outputs.version }}" = '1.14' ]; then
+          if [ "${{ needs.approved.outputs.version }}" = '1.14.1' ]; then
+            node patches/browser115.cjs
+            node patches/browser111.cjs
+            node patches/browser114.cjs
+          elif [ "${{ needs.approved.outputs.version }}" = '1.14' ]; then
             node patches/browser111.cjs
             node patches/browser114.cjs
           elif [ "${{ needs.approved.outputs.version }}" = '1.13' ]; then
@@ -196,4 +207,5 @@ jobs:
             v111-results.json
             rush113-results.json
             rush114-results.json
+            recovery115-results.json
           if-no-files-found: ignore
