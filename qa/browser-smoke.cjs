@@ -109,7 +109,11 @@ async function test(name,fn){
         window.__qa.finishBonus=()=>{
           const before=attackerHits,paid=paidBalls,rounds=bonus.total;
           let guard=180;devMode=true;$('power').value='88';
-          while(bonus&&guard--){launch();for(let j=0;j<74;j++)step(1/120);}
+          while(bonus&&guard--){
+            launch();
+            // Keep each fixture ball separate so no extra hold is admitted after the final round.
+            for(let j=0;j<1800&&(physical.length||bonus?.cool>0);j++)step(1/120);
+          }
           for(let j=0;j<1800;j++)step(1/120);
           return {done:!bonus,count:attackerHits-before,paid:paidBalls-paid,rounds,remaining:physical.length};
         };
@@ -121,7 +125,7 @@ async function test(name,fn){
         if(hit){
           await p.waitForFunction(()=>!!bonus,{},{timeout:120000});
           const b=await p.evaluate(()=>window.__qa.finishBonus());
-          assert(b.done);assert.equal(b.rounds,10);assert.equal(b.count,100);assert(b.paid>=1000);assert.equal(b.remaining,0);
+          assert(b.done);assert.equal(b.rounds,10);assert.equal(b.count,100);assert.equal(b.paid,1000);assert.equal(b.remaining,0);
           summary.push({bonus:b});
         }
         await p.waitForFunction(()=>!busy,{},{timeout:120000});
