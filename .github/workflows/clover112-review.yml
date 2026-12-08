@@ -1,0 +1,91 @@
+name: v1.12 Clover original-art review
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/clover112-review.yml','patches/clover112_local.py','patches/clover112_review.js']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Retrieve validated comparison prototype
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16178188748/zip" > /tmp/base.zip
+          echo 'be01178fc37ea63a4318cab30b5de801267cb4adfb096493e65b4325d2899bbc  /tmp/base.zip' | sha256sum -c -
+          mkdir /tmp/review
+          unzip -q /tmp/base.zip -d /tmp/review
+      - name: Generate and verify original-art frame set
+        run: |
+          python3 -m venv /tmp/rig-venv
+          /tmp/rig-venv/bin/pip install --timeout 20 --retries 2 'Pillow==11.3.0' 'numpy==2.2.6' 'scipy==1.15.3'
+          /tmp/rig-venv/bin/python patches/clover112_local.py /tmp/review | tee original-art-check.json
+          cp patches/clover112_review.js /tmp/review/
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('/tmp/review/index.html')
+          s=p.read_text()
+          assert s.count('</body></html>')==1
+          p.write_text(s.replace('</body></html>','<script src="clover112_review.js"></script></body></html>'))
+          PY
+          node --check patches/clover112_review.js
+      - name: Install browser
+        run: |
+          npm install --no-save --ignore-scripts playwright@1.56.1
+          npx playwright install chromium
+      - name: Verify real browser preview and cleanup
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory /tmp/review >/tmp/http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8765/ -o /dev/null
+          node <<'JS'
+          const {chromium}=require('playwright'),a=require('node:assert/strict'),fs=require('node:fs');
+          (async()=>{const b=await chromium.launch({headless:true});const results=[];
+            try{for(const viewport of [{width:1440,height:900},{width:390,height:844}]){
+              const p=await b.newPage({viewport});const errors=[];p.on('pageerror',e=>errors.push(String(e)));
+              await p.goto('http://127.0.0.1:8765/');await p.locator('#clover112Review summary').click();
+              await p.evaluate(()=>{$('motion09').checked=false;$('music').checked=false;$('sound').checked=false;});
+              const before=await p.evaluate(()=>({state:JSON.stringify(state),fired,paidBalls,queue:queue.length}));
+              await p.locator('#clover112Play').click();await p.waitForFunction(()=>DD112CloverTrace().some(e=>e.type==='start'));
+              a.equal(await p.locator('#clover112Scene img').nth(1).getAttribute('src'),'assets/clover112_local.webp');
+              await p.screenshot({path:'clover-review-'+viewport.width+'.png'});
+              await p.waitForFunction(()=>!busy&&!$('clover112Scene').classList.contains('on'),{},{timeout:15000});
+              a(await p.evaluate(()=>DD112CloverTrace().some(e=>e.type==='complete')));
+              await p.locator('#clover112Play').click();await p.waitForFunction(()=>$('clover112Scene').classList.contains('on'));
+              await p.locator('#clover112Stop').click();await p.waitForFunction(()=>!busy&&!$('clover112Scene').classList.contains('on'));
+              await p.emulateMedia({reducedMotion:'reduce'});
+              await p.locator('#clover112Play').click();await p.waitForFunction(()=>DD112CloverTrace().some(e=>e.reduced));
+              a.equal(await p.locator('#clover112Scene img').nth(1).getAttribute('src'),'assets/race12_1_still.webp');
+              await p.locator('#clover112Stop').click();await p.waitForFunction(()=>!busy&&!$('clover112Scene').classList.contains('on'));
+              const after=await p.evaluate(()=>({state:JSON.stringify(state),fired,paidBalls,queue:queue.length}));
+              a.deepEqual(after,before);a.deepEqual(errors,[]);
+              a(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
+              results.push({viewport,completed:true,stop:true,reducedMotion:true,stateUnchanged:true});await p.close();
+            }}finally{await b.close();fs.writeFileSync('clover-browser-results.json',JSON.stringify(results,null,2));}
+          })().catch(e=>{console.error(e);process.exitCode=1;});
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: clover112-review-results
+          path: |
+            original-art-check.json
+            clover-browser-results.json
+            clover-review-*.png
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: clover112-review-build
+          path: /tmp/review/
+          include-hidden-files: true
