@@ -19,9 +19,13 @@ physics=[
 ]
 edit(root/'qa_core.js',physics)
 edit(root/'index.html',physics+[
+("setInterval(music09Tick,160)","setInterval(()=>music09Tick(),160)"),
+("$('music').onchange=music09Tick;$('musicVol').oninput=music09Tick;","$('music').onchange=()=>music09Tick();$('musicVol').oninput=()=>music09Tick();"),
+("v.src=src;v.muted=true;v.currentTime=0;label.textContent=caption;","v.src=src;v.muted=!$('music').checked;v.volume=Number($('musicVol').value)/100*.72;v.currentTime=0;label.textContent=caption;music09Tick();stopNarration18();stopPlayback17();if(charAudio13){charAudio13.pause();charAudio13=null;}"),
+
 ("port(33,477,35,12,false)","port(47,477,22,16,false)"),
 ("label(g,'一般入賞',48,495,9)","label(g,'一般入賞',58,503,9)"),
-("v.src=src;v.muted=true;v.currentTime=0;label.textContent=caption;","v.src=src;v.muted=!$('music').checked;v.volume=Number($('musicVol').value)/100*.72;v.currentTime=0;label.textContent=caption;music09Tick();"),
+
 ("wrap.setAttribute('aria-hidden','true');resolve(result);","wrap.setAttribute('aria-hidden','true');music09Tick();resolve(result);"),
 ("playFilm16('assets/opening16.mp4'","playFilm16('assets/opening16_'+$('themePick16').value+'.webm'"),
 ("playFilm16(\x60assets/story16_\x24{n}.mp4\x60","playFilm16(\x60assets/story16_\x24{n}.webm\x60"),
