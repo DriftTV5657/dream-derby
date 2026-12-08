@@ -1,0 +1,87 @@
+name: v1.12 actual scene motion integration
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/motion112-scenes.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  scene-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Assemble isolated scene candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16181044750/zip" > /tmp/base.zip
+          echo 'cc520f16bd8b65173074613a53203d0e913d84f6067d1572aa9f3d570ccb90c7  /tmp/base.zip' | sha256sum -c -
+          mkdir /tmp/scene
+          unzip -q /tmp/base.zip -d /tmp/scene
+          cp patches/reach111.js /tmp/scene/
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('/tmp/scene/index.html')
+          s=p.read_text()
+          assert s.count('</body></html>')==1
+          s=s.replace('</body></html>','<script src="reach111.js"></script><script>const motionToggle=document.createElement("label");motionToggle.innerHTML=\'<input type="checkbox" id="dd112ExperimentalMotion"> 原画保持型モーション（試作・任意）\';$("dd111Preview").after(motionToggle);</script></body></html>')
+          p.write_text(s)
+          PY
+          node --check /tmp/scene/reach111.js
+      - name: Install Chromium
+        run: |
+          npm install --no-save --ignore-scripts playwright@1.56.1
+          npx playwright install chromium
+      - name: Check actual scene paths and state preservation
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory /tmp/scene >/tmp/http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8765/ -o /dev/null
+          node <<'JS'
+          const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs');
+          (async()=>{const b=await chromium.launch({headless:true});const result=[];
+          try{for(const viewport of [{width:1440,height:900},{width:390,height:844}]){
+            const p=await b.newPage({viewport}),errors=[];p.on('pageerror',e=>errors.push(String(e)));
+            await p.goto('http://127.0.0.1:8765/');
+            await p.evaluate(()=>{$('speed').value='.45';$('music').checked=false;$('sound').checked=false;$('voice').checked=false;$('motion09').checked=false;});
+            const before=await p.evaluate(()=>({state:JSON.stringify(state),fired,paidBalls,queue:queue.length}));
+            for(const experimental of [false,true]){
+              await p.locator('#dd112ExperimentalMotion').setChecked(experimental);
+              for(let n=1;n<=9;n++)for(const kind of ['run','gate']){
+                await p.locator('#dd111Horse').selectOption(String(n));await p.locator('#dd111Pick').selectOption(kind);
+                const count=await p.evaluate(()=>DD111Trace().length);
+                await p.locator('#dd111Demo').click();
+                const expected='assets/'+(experimental?'horse112_local_'+n:'race12_'+n)+'.webp';
+                await p.waitForFunction(path=>DD111Trace().some(e=>e.type==='motion-asset'&&e.path===path)&&Array.from(document.querySelectorAll('#dd111Stage img')).some(i=>i.dataset.motionAsset===path&&i.complete&&i.naturalWidth>0),expected,{timeout:15000});
+                await p.waitForFunction(()=>!busy&&!$('dd111Stage').classList.contains('on'),{},{timeout:15000});
+              }
+            }
+            await p.emulateMedia({reducedMotion:'reduce'});await p.locator('#dd111Pick').selectOption('run');await p.locator('#dd111Demo').click();
+            await p.waitForFunction(()=>DD111Trace().some(e=>e.type==='motion-asset'&&e.path==='assets/race12_9_still.webp'),{},{timeout:15000});
+            await p.waitForFunction(()=>!busy&&!$('dd111Stage').classList.contains('on'),{},{timeout:15000});
+            const after=await p.evaluate(()=>({state:JSON.stringify(state),fired,paidBalls,queue:queue.length}));
+            assert.deepEqual(before,after);assert.deepEqual(errors,[]);
+            result.push({viewport,sceneChecks:37,unchanged:true,reducedMotion:true});
+            await p.close();
+          }}finally{await b.close();fs.writeFileSync('scene-motion-results.json',JSON.stringify(result,null,2));}
+          })().catch(e=>{console.error(e);process.exitCode=1;});
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scene-motion-results
+          path: scene-motion-results.json
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scene-motion-test-build
+          path: /tmp/scene/
+          include-hidden-files: true
