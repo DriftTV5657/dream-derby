@@ -6,6 +6,7 @@ on:
     paths: ['.github/workflows/candidate.yml','patches/v192.py','patches/browser-candidate.cjs']
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: candidate-validation
   cancel-in-progress: false
