@@ -4,12 +4,10 @@ on:
   push:
     branches: [main]
     paths:
-      - 'dream-derby-v191.part1'
-      - 'dream-derby-v191.part2'
       - '.github/workflows/pages.yml'
-      - 'qa/**'
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 concurrency:
@@ -18,37 +16,62 @@ concurrency:
 jobs:
   deploy:
     if: ${{ github.ref == 'refs/heads/main' }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - name: Reassemble and verify original package
+      - name: Verify approved candidate and fetch exact release archive
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          cat dream-derby-v191.part1 dream-derby-v191.part2 > /tmp/dream-derby.zip
-          echo '1da7d0848324f8b40769aa302e053a6fcefc4e54cd95f25ac8eb7341ad8776eb  /tmp/dream-derby.zip' | sha256sum -c -
-          unzip -tq /tmp/dream-derby.zip
-          unzip -q /tmp/dream-derby.zip -d /tmp/dream-derby
+          repo="$GITHUB_REPOSITORY"
+          gh api "repos/$repo/actions/runs/48049651022" > /tmp/approved-run.json
+          gh api "repos/$repo/actions/artifacts/16162583267" > /tmp/approved-artifact.json
+          python3 - <<'PY'
+          import json
+          r=json.load(open('/tmp/approved-run.json'))
+          a=json.load(open('/tmp/approved-artifact.json'))
+          assert r['conclusion']=='success' and r['status']=='completed'
+          assert r['head_sha']=='4bc7f05444da1b260ce0785820fb426fef66c23d'
+          assert a['name']=='reach110-site-validated' and not a['expired']
+          assert a['workflow_run']['id']==r['id']
+          assert a['digest']=='sha256:1fc871f353d6e6e2d53b42d118241241de9d02bd5700e3d02c3edec396a24160'
+          PY
+          gh api "repos/$repo/actions/artifacts/16162583267/zip" > /tmp/approved-site.zip
+          echo '1fc871f353d6e6e2d53b42d118241241de9d02bd5700e3d02c3edec396a24160  /tmp/approved-site.zip' | sha256sum -c -
+          unzip -tq /tmp/approved-site.zip
           mkdir -p site
-          cp /tmp/dream-derby/index.html /tmp/dream-derby/voice_manifest17.js /tmp/dream-derby/voice_manifest18.js site/
-          cp -r /tmp/dream-derby/assets site/
-          touch site/.nojekyll
+          unzip -q /tmp/approved-site.zip -d site
           test -s site/index.html
+          test -s site/reach110.js
+          test -s site/NEMO-CREDIT.txt
+          test -f site/.nojekyll
           grep -Fq '無料・課金なし・換金なし。玉・払い出しは仮想データです。' site/index.html
-          node /tmp/dream-derby/qa_core.js > /tmp/core-results.json
-          cat /tmp/core-results.json
-          test "$(find site/assets -type f | wc -l)" -eq 219
-      - uses: actions/upload-artifact@v4
-        with:
-          name: core-regression-results
-          path: /tmp/core-results.json
+          grep -Fq 'VOICEVOX Nemo' site/index.html
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          p=Path('site')
+          paths=[]
+          for i in (17,18):
+              s=(p/f'voice_manifest{i}.js').read_text()
+              data=json.loads(s[s.index('{'):s.rindex('}')+1])
+              for v in data.values():
+                  f=p/v['path']
+                  assert f.is_file() and f.stat().st_size>44,f
+                  paths.append(str(f))
+          assert len(paths)==len(set(paths))==455
+          print('Approved v1.10: 455 actual voice assets verified')
+          PY
+          printf '{"version":"1.10","validated_run":48049651022,"artifact_id":16162583267}\n' > site/release.json
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
-      - name: Deploy
+      - name: Deploy approved candidate
         id: deployment
         uses: actions/deploy-pages@v4
   browser-smoke:
@@ -59,21 +82,27 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: 4bc7f05444da1b260ce0785820fb426fef66c23d
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Install browser on supported OS
+      - name: Verify release version
+        run: |
+          curl --retry 8 --retry-delay 5 --retry-all-errors -fsS 'https://drifttv5657.github.io/dream-derby/release.json' | tee /tmp/release.json
+          python3 -c 'import json; d=json.load(open("/tmp/release.json")); assert d["version"]=="1.10" and d["artifact_id"]==16162583267'
+      - name: Install Chromium
         run: |
           npm install --no-save --ignore-scripts playwright@1.56.1
           npx playwright install --with-deps chromium
-      - name: Verify published game in Chromium
+      - name: Verify deployed v1.10 in Chromium
         env:
           SITE_URL: https://drifttv5657.github.io/dream-derby/
-        run: node qa/browser-smoke.cjs
+        run: node patches/browser110.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: browser-test-results
+          name: public-v110-browser-results
           path: |
             *.png
             browser-results.json
