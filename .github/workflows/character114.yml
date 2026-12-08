@@ -1,0 +1,64 @@
+name: v1.14 character vocal song audition
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/character114.yml','patches/character114.py','music/character114-lyrics.json']
+permissions:
+  contents: read
+concurrency:
+  group: character114-audition
+  cancel-in-progress: true
+jobs:
+  songs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install reproducible audio tools
+        run: |
+          set -eu
+          npm install --no-save --ignore-scripts @ffmpeg-installer/linux-x64@4.1.0
+          mkdir /tmp/dd-bin
+          install -m 0755 node_modules/@ffmpeg-installer/linux-x64/ffmpeg /tmp/dd-bin/ffmpeg
+          echo /tmp/dd-bin >> "$GITHUB_PATH"
+          python3 -m venv /tmp/song-venv
+          /tmp/song-venv/bin/pip install --timeout 20 --retries 2 numpy==2.2.6
+      - name: Start previously verified VOICEVOX engine
+        run: |
+          set -eu
+          image='voicevox/voicevox_engine@sha256:5bab72a79a45f2ad899a531200042800e149670d3b2ad7a5a1d66e5671ddfd3b'
+          docker pull "$image"
+          docker run -d --name song114 -p 127.0.0.1:50021:50021 "$image"
+          curl --retry 40 --retry-delay 3 --retry-all-errors -fsS http://127.0.0.1:50021/version
+      - name: Synthesize and mix all nine original vocal songs
+        run: |
+          set -eu
+          /tmp/song-venv/bin/python patches/character114.py /tmp/character114 50021
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path('/tmp/character114')
+          r=json.loads((p/'character114-report.json').read_text())
+          assert [x['n'] for x in r]==list(range(1,10))
+          assert len({x['sha256'] for x in r})==9
+          assert all(30<x['duration']<60 for x in r)
+          assert len(list(p.glob('rush114_*.ogg')))==9
+          assert not list(p.rglob('*.wav'))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: character114-vocal-audition
+          path: |
+            /tmp/character114/rush114_*.ogg
+            /tmp/character114/character114-report.json
+            /tmp/character114/LYRICS.txt
+            /tmp/character114/CREDIT.txt
+          if-no-files-found: ignore
+      - name: Engine diagnostics
+        if: always()
+        run: docker logs --tail 70 song114 || true
