@@ -49,10 +49,17 @@ if(typeof document!=='undefined'){
  // winning symbol, hit status and next mode on the actual result.
  const oldRush=rushRace10;
  rushRace10=async function(d,p){
-  if(demoActive||!DD113.isRush(state.mode)||pick===0)return oldRush(d,p);
-  const n=DD113.hero(pick,d.n);log113('hero',{n,actual:d.n,hit:d.hit,next:d.next});
-  const result=await oldRush({...d,n},p);
-  return d.hit?[d.n,d.n,d.n]:[d.n,d.n%9+1,d.n];
+  if(demoActive||!DD113.isRush(state.mode))return oldRush(d,p);
+  const filmSetting=$('filmOn16').checked;
+  // Story films carry their own audio; use existing character stills/voices
+  // instead so the selected RUSH song continues through successive spins.
+  $('filmOn16').checked=false;
+  try{
+   if(pick===0)return await oldRush(d,p);
+   const n=DD113.hero(pick,d.n);log113('hero',{n,actual:d.n,hit:d.hit,next:d.next});
+   await oldRush({...d,n},p);
+   return d.hit?[d.n,d.n,d.n]:[d.n,d.n%9+1,d.n];
+  }finally{$('filmOn16').checked=filmSetting;}
  };
  const oldFilm=film09;
  film09=function(r,total,n,next){
