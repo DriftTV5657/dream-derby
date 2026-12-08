@@ -17,7 +17,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   approved:
-    if: ${{ github.event_name != 'workflow_run' || ((github.event.workflow_run.id == 48081935014 || github.event.workflow_run.id == 48092694322) && github.event.workflow_run.conclusion == 'success') }}
+    if: ${{ github.event_name != 'workflow_run' || ((github.event.workflow_run.id == 48081935014 || github.event.workflow_run.id == 48094036965) && github.event.workflow_run.conclusion == 'success') }}
     runs-on: ubuntu-24.04
     outputs:
       ready: ${{ steps.check.outputs.ready }}
@@ -31,14 +31,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          for id in 48092694322 48081935014; do
+          for id in 48094036965 48081935014; do
             gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" > "/tmp/run-$id.json"
             gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/artifacts" > "/tmp/artifacts-$id.json"
           done
           python3 - <<'PY'
           import os,json,re
           candidates=[
-              (48092694322,'9eb3b164410425ed185e861cb0a5f3b806b93625','v1111-site-validated','1.11.1'),
+              (48094036965,'b13dee6b1c46b0ac1baef28bd120aa33c90ebbb3','v1111-site-validated','1.11.1'),
               (48081935014,'c6609de8e5d4c306bd3ac0df0116e2e1f6a77d8a','v111-site-validated-no-new-song','1.11'),
           ]
           with open(os.environ['GITHUB_OUTPUT'],'a') as f:
