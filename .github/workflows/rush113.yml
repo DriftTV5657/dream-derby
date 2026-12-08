@@ -47,13 +47,31 @@ jobs:
           for(const mode of ['normal','rush','upper','time'])for(let n=1;n<=9;n++)for(const hit of [false,true])for(const sudden of [false,true])for(let spin=0;spin<100;spin++){
             const r=Object.freeze({n,hit,sudden,next:hit?([3,7,9].includes(n)?'upper':'rush'):'time'}),before=JSON.stringify(r);
             for(let pick=0;pick<=9;pick++)a.equal(d.hero(pick,n),pick||n);
-            const i=d.instant(mode,r),c=d.chance(mode,r,spin);
-            a.equal(i,hit&&sudden&&n===7&&d.isRush(mode));
+            const i=d.instant(mode,r,(spin+.5)/100),c=d.chance(mode,r,spin);
+            a.equal(i,hit&&n===7&&d.isRush(mode)&&(spin+.5)/100<.005);
             if(i)instant++;
             if(c){a(d.isRush(mode)&&hit);a.equal(c.success,r.next==='upper');a.equal(c.next,r.next);opportunities++;}
             a.equal(JSON.stringify(r),before);count++;
           }
-          console.log(JSON.stringify({count,instant,opportunities}));
+          a.equal(d.INSTANT_777_RATE,.005);
+          let tested777=0,rare777=0;
+          for(const mode of ['normal','rush','upper','time'])for(const hit of [false,true])for(let n=1;n<=9;n++)for(const sudden of [false,true]){
+            const ticket=Object.freeze({n,hit,sudden,next:'upper'});
+            let rare=0;
+            for(let k=0;k<200;k++)if(d.instant(mode,ticket,(k+.5)/200))rare++;
+            const eligible=d.isRush(mode)&&hit&&n===7;
+            a.equal(rare,eligible?1:0);
+            if(eligible){tested777+=200;rare777+=rare;}
+          }
+          a.equal(rare777/tested777,.005);
+          for(const mode of ['rush','upper']){
+            const ticket=Object.freeze({n:7,hit:true,sudden:false,next:'upper'});
+            a.equal(d.instant(mode,ticket,0),true);
+            a.equal(d.instant(mode,ticket,.004999),true);
+            a.equal(d.instant(mode,ticket,.005),false);
+            a.equal(d.instant(mode,ticket,.999999),false);
+          }
+          console.log(JSON.stringify({count,instant,opportunities,tested777,rare777,rareRate:rare777/tested777}));
           JS
       - name: Install Chromium
         run: npx playwright install chromium
