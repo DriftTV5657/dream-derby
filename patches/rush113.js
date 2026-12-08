@@ -84,6 +84,7 @@ if(typeof document!=='undefined'){
  entry10=async function(n,next,old){return oldEntry(DD113.hero(pick,n),next,old);};
  setInterval(()=>{if(round&&bonus)opSync();},250);
  document.addEventListener('visibilitychange',opSync);
+ window.DD113ResultHero=(n,demo)=>!demo&&DD113.isRush(state.mode)?DD113.hero(pick,n):n;
  window.DD113Instant=function(d,demo){
   const yes=!demo&&DD113.instant(state.mode,d);
   if(yes)log113('instant777',{mode:state.mode,n:7,next:d.next});
