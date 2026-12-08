@@ -1,0 +1,98 @@
+name: v1.12 Clover motion prototype
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/motion112.yml','patches/motion112.js']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  prototype:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Fetch exact validated base without modifying Pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16162583267/zip" > /tmp/base.zip
+          echo '1fc871f353d6e6e2d53b42d118241241de9d02bd5700e3d02c3edec396a24160  /tmp/base.zip' | sha256sum -c -
+          mkdir /tmp/prototype
+          unzip -q /tmp/base.zip -d /tmp/prototype
+          cp patches/motion112.js /tmp/prototype/
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('/tmp/prototype/index.html')
+          s=p.read_text()
+          assert s.count('</body></html>')==1
+          p.write_text(s.replace('</body></html>','<script src="motion112.js"></script></body></html>'))
+          PY
+      - name: Check motion math
+        run: |
+          node --check patches/motion112.js
+          node <<'JS'
+          const assert=require('node:assert/strict'),m=require('./patches/motion112.js');
+          assert.equal(m.pose(0,0).face,'front');
+          assert.equal(m.pose(4.6,.2).face,'both');
+          assert.equal(m.pose(4.6,.2,true).face,'talk');
+          assert.equal(m.pose(4.6,0,true).scale,1);
+          assert.deepEqual(m.envelope(new Float32Array([0,0,.5,.5]),50),[0,.5]);
+          console.log('PASS motion pose and audio envelope');
+          JS
+      - name: Install browser
+        run: |
+          npm install --no-save --ignore-scripts playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Verify Clover idle, voice and run preview
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory /tmp/prototype >/tmp/http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8765/ -o /dev/null
+          node <<'JS'
+          const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs');
+          (async()=>{
+            const browser=await chromium.launch({headless:true});const results=[];
+            try{
+              for(const viewport of [{width:1440,height:900},{width:390,height:844}]){
+                const page=await browser.newPage({viewport});const errors=[];
+                page.on('pageerror',e=>errors.push(String(e)));
+                await page.goto('http://127.0.0.1:8765/');
+                await page.locator('#dd112Lab summary').click();
+                await page.evaluate(()=>{$('motion09').checked=false;$('music').checked=false;$('voice').checked=true;$('charVoice13').checked=true;$('faceOn16').checked=true;});
+                const before=await page.evaluate(()=>({state:JSON.stringify(state),fired,paidBalls,queue:queue.length}));
+                for(const [button,phase] of [['Idle','idle'],['Talk','talk'],['Run','run']]){
+                  await page.locator('#dd112'+button).click();
+                  await page.waitForFunction(p=>DD112Trace().some(e=>e.type===p),phase,{timeout:15000});
+                  if(phase==='talk')await page.waitForFunction(()=>DD112Trace().some(e=>e.type==='audio-frame'&&e.mouth),{},{timeout:12000});
+                  await page.waitForFunction(()=>!busy&&!$('dd112Scene').classList.contains('on'),{},{timeout:20000});
+                }
+                const trace=await page.evaluate(()=>DD112Trace());
+                assert(trace.some(e=>e.type==='pose'&&e.pose==='run'));
+                const after=await page.evaluate(()=>({state:JSON.stringify(state),fired,paidBalls,queue:queue.length}));
+                assert.deepEqual(after,before);assert.deepEqual(errors,[]);
+                assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
+                await page.screenshot({path:'motion112-'+viewport.width+'.png',fullPage:true});
+                results.push({viewport,unchanged:true,trace});await page.close();
+              }
+            }finally{await browser.close();fs.writeFileSync('motion112-results.json',JSON.stringify(results,null,2));}
+          })().catch(e=>{console.error(e);process.exitCode=1;});
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: motion112-results
+          path: |
+            motion112-*.png
+            motion112-results.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: motion112-test-build
+          path: /tmp/prototype/
+          include-hidden-files: true
