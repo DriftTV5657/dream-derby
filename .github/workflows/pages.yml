@@ -2,7 +2,7 @@ name: Dream Derby Pages
 on:
   workflow_dispatch:
   workflow_run:
-    workflows: ["v1.11 presentation candidate"]
+    workflows: ["v1.11 presentation candidate", "v1.11.1 song integration candidate"]
     types: [completed]
   push:
     branches: [main]
@@ -17,32 +17,43 @@ concurrency:
   cancel-in-progress: false
 jobs:
   approved:
-    if: ${{ github.event_name != 'workflow_run' || (github.event.workflow_run.id == 48081935014 && github.event.workflow_run.conclusion == 'success') }}
+    if: ${{ github.event_name != 'workflow_run' || ((github.event.workflow_run.id == 48081935014 || github.event.workflow_run.id == 48085198333) && github.event.workflow_run.conclusion == 'success') }}
     runs-on: ubuntu-24.04
     outputs:
       ready: ${{ steps.check.outputs.ready }}
       artifact: ${{ steps.check.outputs.artifact }}
       digest: ${{ steps.check.outputs.digest }}
+      version: ${{ steps.check.outputs.version }}
+      run: ${{ steps.check.outputs.run }}
     steps:
       - id: check
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/48081935014" > /tmp/run.json
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/48081935014/artifacts" > /tmp/artifacts.json
+          for id in 48085198333 48081935014; do
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" > "/tmp/run-$id.json"
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/artifacts" > "/tmp/artifacts-$id.json"
+          done
           python3 - <<'PY'
           import os,json,re
-          r=json.load(open('/tmp/run.json'))
-          assert r['head_sha']=='c6609de8e5d4c306bd3ac0df0116e2e1f6a77d8a'
+          candidates=[
+              (48085198333,'1a42f57fde75421526f91fa469c347eeddbb6f6d','v1111-site-validated','1.11.1'),
+              (48081935014,'c6609de8e5d4c306bd3ac0df0116e2e1f6a77d8a','v111-site-validated-no-new-song','1.11'),
+          ]
           with open(os.environ['GITHUB_OUTPUT'],'a') as f:
-              if r['status']!='completed' or r['conclusion']!='success':
-                  f.write('ready=false\n')
-                  print('Candidate not passed; keep current v1.10 online.')
-              else:
-                  a=[a for a in json.load(open('/tmp/artifacts.json'))['artifacts'] if a['name']=='v111-site-validated-no-new-song' and not a['expired']]
+              for run,sha,name,version in candidates:
+                  r=json.load(open(f'/tmp/run-{run}.json'))
+                  assert r['head_sha']==sha
+                  if r['status']!='completed' or r['conclusion']!='success':
+                      continue
+                  a=[a for a in json.load(open(f'/tmp/artifacts-{run}.json'))['artifacts'] if a['name']==name and not a['expired']]
                   assert len(a)==1 and re.fullmatch(r'sha256:[0-9a-f]{64}',a[0]['digest'])
-                  f.write('ready=true\nartifact='+str(a[0]['id'])+'\ndigest='+a[0]['digest'][7:]+'\n')
+                  f.write('ready=true\nartifact='+str(a[0]['id'])+'\ndigest='+a[0]['digest'][7:]+'\nversion='+version+'\nrun='+str(run)+'\n')
+                  break
+              else:
+                  f.write('ready=false\n')
+                  print('No newly approved candidate. Preserve live site.')
           PY
   deploy:
     needs: approved
@@ -52,11 +63,13 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Verify exact approved v1.11 archive
+      - name: Verify exact approved release archive
         env:
           GH_TOKEN: ${{ github.token }}
           ARTIFACT: ${{ needs.approved.outputs.artifact }}
           DIGEST: ${{ needs.approved.outputs.digest }}
+          VERSION: ${{ needs.approved.outputs.version }}
+          RUN: ${{ needs.approved.outputs.run }}
         run: |
           set -eu
           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT/zip" > /tmp/site.zip
@@ -68,8 +81,16 @@ jobs:
           test -s site/reach110.js
           test -f site/.nojekyll
           test -s site/NEMO-CREDIT.txt
-          test ! -e site/assets/theme16_new_song.ogg
-          test ! -e site/assets/opening16_new_song.webm
+          if [ "$VERSION" = '1.11.1' ]; then
+            test -s site/assets/theme16_new_song.ogg
+            test -s site/assets/opening16_new_song.webm
+            grep -Fq 'VOICEVOX:春日部つむぎ' site/SONG-CREDIT.txt
+            grep -Fq 'VOICEVOX:波音リツ' site/SONG-CREDIT.txt
+            test -z "$(find site -type f \( -name vocal.wav -o -name sing-query.json -o -name score.json \) -print)"
+          else
+            test ! -e site/assets/theme16_new_song.ogg
+            test ! -e site/assets/opening16_new_song.webm
+          fi
           grep -Fq '無料・課金なし・換金なし。玉・払い出しは仮想データです。' site/index.html
           grep -Fq 'VOICEVOX Nemo' site/index.html
           python3 - <<'PY'
@@ -85,7 +106,7 @@ jobs:
                   assert f.is_file() and f.stat().st_size>44,f
                   paths.append(str(f))
           assert len(paths)==len(set(paths))==455
-          (p/'release.json').write_text(json.dumps({'version':'1.11','validated_run':48081935014,'artifact_id':int(os.environ['ARTIFACT']),'sha256':os.environ['DIGEST']})+'\n')
+          (p/'release.json').write_text(json.dumps({'version':os.environ['VERSION'],'validated_run':int(os.environ['RUN']),'artifact_id':int(os.environ['ARTIFACT']),'sha256':os.environ['DIGEST']})+'\n')
           PY
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
@@ -95,7 +116,7 @@ jobs:
         id: deployment
         uses: actions/deploy-pages@v4
   browser-smoke:
-    needs: deploy
+    needs: [approved, deploy]
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     permissions:
@@ -106,19 +127,26 @@ jobs:
         with:
           node-version: '22'
       - name: Verify release version
+        env:
+          VERSION: ${{ needs.approved.outputs.version }}
+          RUN: ${{ needs.approved.outputs.run }}
         run: |
           curl --retry 8 --retry-delay 5 --retry-all-errors -fsS 'https://drifttv5657.github.io/dream-derby/release.json' | tee /tmp/release.json
-          python3 -c 'import json; d=json.load(open("/tmp/release.json")); assert d["version"]=="1.11" and d["validated_run"]==48081935014'
+          python3 -c 'import json,os; d=json.load(open("/tmp/release.json")); assert d["version"]==os.environ["VERSION"] and d["validated_run"]==int(os.environ["RUN"])'
       - name: Install Chromium
         run: |
           npm install --no-save --ignore-scripts playwright@1.56.1
           npx playwright install --with-deps chromium
-      - name: Verify deployed v1.11
+      - name: Verify deployed release
         env:
           SITE_URL: https://drifttv5657.github.io/dream-derby/
         run: |
           node patches/browser110.cjs
-          node qa/browser111-public.cjs
+          if [ "${{ needs.approved.outputs.version }}" = '1.11.1' ]; then
+            node patches/browser111.cjs
+          else
+            node qa/browser111-public.cjs
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
