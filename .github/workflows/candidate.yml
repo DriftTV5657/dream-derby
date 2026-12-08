@@ -52,6 +52,35 @@ jobs:
           assert totals['remain']==0
           assert totals['forced']==0, 'At least one safety timeout still occurred'
           PY
+      - name: Retrieve completed Nemo synthesis artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: nemo-455-voices
+          run-id: 48041688506
+          github-token: ${{ github.token }}
+          path: /tmp/nemo-voices
+      - name: Integrate verified Nemo voice library in candidate
+        run: |
+          set -eu
+          grep -Fq '合計: 455/455 件' /tmp/nemo-voices/validation.txt
+          cp -r /tmp/nemo-voices/assets/voice17 /tmp/nemo-voices/assets/voice18 /tmp/candidate/assets/
+          cp /tmp/nemo-voices/voice_manifest17.js /tmp/nemo-voices/voice_manifest18.js /tmp/candidate/
+          cp /tmp/nemo-voices/CREDIT.txt /tmp/candidate/NEMO-CREDIT.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          import json,re,wave
+          p=Path('/tmp/candidate')
+          rows=[]
+          for i in (17,18):
+              s=(p/f'voice_manifest{i}.js').read_text()
+              data=json.loads(s[s.index('{'):s.rindex('}')+1])
+              for v in data.values():
+                  f=p/v['path']
+                  assert f.is_file() and f.stat().st_size>44, f
+                  rows.append(str(f))
+          assert len(rows)==455 and len(set(rows))==455, len(rows)
+          print('Verified all 455 manifest entries and corresponding audio files')
+          PY
       - name: Install Chromium
         if: always()
         run: |
@@ -83,6 +112,7 @@ jobs:
           mkdir -p /tmp/candidate-site
           cp /tmp/candidate/index.html /tmp/candidate/voice_manifest17.js /tmp/candidate/voice_manifest18.js /tmp/candidate-site/
           cp -r /tmp/candidate/assets /tmp/candidate-site/
+          cp /tmp/candidate/NEMO-CREDIT.txt /tmp/candidate-site/
           touch /tmp/candidate-site/.nojekyll
       - uses: actions/upload-artifact@v4
         with:
