@@ -1,0 +1,86 @@
+name: v1.9.2 candidate validation
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/candidate.yml','patches/v192.py','patches/browser-candidate.cjs']
+permissions:
+  contents: read
+concurrency:
+  group: candidate-validation
+  cancel-in-progress: false
+jobs:
+  candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build candidate without modifying live site
+        run: |
+          set -eu
+          cat dream-derby-v191.part1 dream-derby-v191.part2 > /tmp/dream-derby.zip
+          echo '1da7d0848324f8b40769aa302e053a6fcefc4e54cd95f25ac8eb7341ad8776eb  /tmp/dream-derby.zip' | sha256sum -c -
+          unzip -q /tmp/dream-derby.zip -d /tmp/candidate
+          python3 patches/v192.py /tmp/candidate
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          s=Path('/tmp/candidate/index.html').read_text()
+          scripts=re.findall(r'<script(?:\s[^>]*)?>(.*?)</script>',s,re.S)
+          Path('/tmp/candidate-inline.js').write_text('\n'.join(scripts))
+          PY
+          node --check /tmp/candidate-inline.js
+      - name: Run original and expanded deterministic physics tests
+        run: |
+          node /tmp/candidate/qa_core.js > core-results.json
+          node /tmp/candidate/qa_long.js > long-results.json
+          python3 - <<'PY'
+          import json
+          r=json.load(open('long-results.json'))
+          rows=[x for x in r['physics'] if not x['dev']]
+          totals={k:sum(x[k] for x in rows) for k in ['fired','left','right','ordinary','forced','remain']}
+          print(totals,flush=True)
+          assert totals['ordinary']>0
+          assert totals['remain']==0
+          assert totals['forced']==0, 'At least one safety timeout still occurred'
+          PY
+      - name: Install Chromium
+        if: always()
+        run: |
+          npm install --no-save --ignore-scripts playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Test candidate in browser
+        if: always()
+        env:
+          SITE_URL: http://127.0.0.1:8765/
+        run: |
+          test -s /tmp/candidate/index.html
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory /tmp/candidate >/tmp/candidate-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8765/ -o /dev/null
+          node patches/browser-candidate.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: candidate-qa-results
+          path: |
+            core-results.json
+            long-results.json
+            browser-results.json
+            *.png
+          if-no-files-found: ignore
+      - name: Package passing candidate only
+        run: |
+          mkdir -p /tmp/candidate-site
+          cp /tmp/candidate/index.html /tmp/candidate/voice_manifest17.js /tmp/candidate/voice_manifest18.js /tmp/candidate-site/
+          cp -r /tmp/candidate/assets /tmp/candidate-site/
+          touch /tmp/candidate-site/.nojekyll
+      - uses: actions/upload-artifact@v4
+        with:
+          name: candidate-site-validated
+          path: /tmp/candidate-site/
+          include-hidden-files: true
