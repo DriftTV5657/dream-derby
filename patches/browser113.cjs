@@ -35,7 +35,13 @@ const {chromium}=require('playwright'),a=require('node:assert/strict'),fs=requir
   await p.waitForFunction(()=>musicPlayer09?.currentSrc.endsWith('rush113_2.ogg')&&!musicPlayer09.paused,{},{timeout:15000});
   a.equal(await p.evaluate(()=>state.mode),'rush');
   // True 7-ticket, selected hero remains Sakura, actual 777 must be retained.
-  await p.evaluate(()=>qa113.enqueue(true,7,true,true));
+  await p.evaluate(()=>{
+    // Force one presentation sample in this disposable browser only.
+    // The ticket still comes from draw() and the production rare rate is unchanged.
+    const instant=DD113.instant;
+    DD113.instant=(mode,d)=>{DD113.instant=instant;return instant(mode,d,.0025);};
+    qa113.enqueue(true,7,true,true);
+  });
   await p.waitForFunction(()=>DD113Trace().some(e=>e.type==='instant777')&&!!bonus,{},{timeout:90000});
   a.equal(await p.evaluate(()=>state.mode),'upper');
   a(await p.evaluate(()=>DD113Trace().some(e=>e.type==='round'&&e.track===2&&e.n===7)));
@@ -52,11 +58,18 @@ const {chromium}=require('playwright'),a=require('node:assert/strict'),fs=requir
   const final=await p.evaluate(()=>qa113.snapshot());a.equal(final.balls,500-final.fired+final.paidBalls);
   const media=await p.evaluate(async()=>{
     const result=[];for(let n=1;n<=9;n++){const el=new Audio('assets/rush113_'+n+'.ogg');el.muted=true;
-      try{await el.play();await new Promise(r=>setTimeout(r,180));result.push({n,time:el.currentTime,duration:el.duration});}
+      try{
+        await Promise.race([el.play(),new Promise((_,reject)=>setTimeout(()=>reject(Error('theme '+n+' play timeout')),10000))]);
+        await new Promise((resolve,reject)=>{
+          const timer=setInterval(()=>{if(el.currentTime>.1&&Number.isFinite(el.duration)){clearInterval(timer);clearTimeout(deadline);resolve();}},50);
+          const deadline=setTimeout(()=>{clearInterval(timer);reject(Error('theme '+n+' playback clock did not advance: '+el.currentTime+' / '+el.duration));},8000);
+        });
+        result.push({n,time:el.currentTime,duration:el.duration});
+      }
       finally{el.pause();el.removeAttribute('src');el.load();}
     }return result;
   });
-  a(media.every(x=>x.time>0&&x.duration>10));
+  a(media.every(x=>x.time>.1&&x.duration>10),JSON.stringify(media));
   a.deepEqual(errors,[]);
   a(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
   rows.push({viewport,rounds:[r1,r2],final,media,trace:await p.evaluate(()=>DD113Trace())});
