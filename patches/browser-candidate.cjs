@@ -196,28 +196,32 @@ async function test(name,fn){
       assert.equal(end.paidBalls,3*end.leftHits+end.rightHits+3*end.ordinaryHits+10*end.attackerHits);
       return {snapshots,end};
     }));
-    await test('character voice dispatch and dedicated audio availability',()=>session(desktop,async p=>{
-      const status=await p.evaluate(()=>{
-        const synthesis=window.speechSynthesis;
-        return {manifest:Object.keys(voiceIndex17).length+Object.keys(voiceIndex18).length,ja:synthesis?.getVoices().filter(v=>v.lang.startsWith('ja')).length||0,api:!!synthesis};
-      });
-      assert(status.api,'SpeechSynthesis unavailable');
-      // Observe real dispatch without claiming the headless runner has a Japanese voice.
-      await p.evaluate(()=>{
-        window.__qaSpeech=[];
-        const original=speechSynthesis.speak.bind(speechSynthesis);
-        speechSynthesis.speak=u=>{window.__qaSpeech.push({text:u.text,lang:u.lang});return original(u);};
-      });
-      await p.locator('#bookOpen16').click();
-      await p.locator('#bookVoice16').click();
-      if(status.manifest===0){
-        await p.waitForFunction(()=>window.__qaSpeech.length>0,{},{timeout:10000});
-        const calls=await p.evaluate(()=>window.__qaSpeech);
-        assert(calls.some(x=>x.lang==='ja-JP'&&x.text.length>0));
+    await test('all 455 Nemo assets, nine voices and foreground synchronization',()=>session(desktop,async p=>{
+      const status=await p.evaluate(()=>({character:Object.keys(voiceIndex17).length,narration:Object.keys(voiceIndex18).length}));
+      assert.equal(status.character+status.narration,455);
+      await p.locator('#leftPower').click();
+      const played=[];
+      for(let n=1;n<=9;n++){
+        const text=await p.evaluate(n=>lines13[n][1],n);
+        const expected=await p.evaluate(([n,t])=>voiceIndex17[JSON.stringify([n,t])]?.path,[n,text]);
+        assert(expected,'missing trial voice '+n);
+        await p.evaluate(([n,t])=>charVoice13(n,t,'reach'),[n,text]);
+        await p.waitForFunction(path=>playback17?.currentSrc.endsWith(path)&&playback17.currentTime>.12&&voiceRun16,expected,{timeout:15000});
+        const row=await p.evaluate(()=>({src:playback17.currentSrc,time:playback17.currentTime,duck:window.DDVoiceDuck18(),speaking:voiceRun16,narrating:narrating18}));
+        assert.equal(row.duck,.4);assert(row.speaking);assert(!row.narrating);
+        played.push({n,...row});
       }
-      await p.locator('#bookClose16').click();
-      return {...status,audibleJapanese:'not verified; listening test required'};
+      await p.evaluate(()=>{stopPlayback17();if(charAudio13)charAudio13.pause();});
+      const item=await p.evaluate(()=>Object.keys(voiceIndex18).find(k=>JSON.parse(k)[0]==='race'));
+      await p.evaluate(k=>playNarration18(...JSON.parse(k),true),item);
+      await p.waitForFunction(()=>narration18&&narration18.currentTime>.12&&narrating18,{},{timeout:15000});
+      const narration=await p.evaluate(()=>({src:narration18.currentSrc,time:narration18.currentTime,duck:window.DDVoiceDuck18()}));
+      assert.equal(narration.duck,.4);
+      await p.evaluate(()=>{stopNarration18();hideDialog13();});
+      await p.waitForFunction(()=>window.DDVoiceDuck18()===1);
+      return {status,played,narration,perceptualQuality:'human listening required'};
     }));
+
   }finally{
     await browser.close();
     fs.writeFileSync('browser-results.json',JSON.stringify(results,null,2));
