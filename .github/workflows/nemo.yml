@@ -49,7 +49,7 @@ jobs:
           for c in live:
               for st in c['styles']:
                   print(c['name'], st, flush=True)
-                  if st.get('type') not in (None,'talk'): continue
+                  if st.get('type') not in (None,'talk','streaming_talk'): continue
                   label=unicodedata.normalize('NFKC',c['name']+' '+st['name'])
                   found=re.findall(r'[男女]声\s*[1-6]',label)
                   for name in found:
