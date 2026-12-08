@@ -1,0 +1,64 @@
+name: v1.14.1 recovery and reset candidate
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/recovery115.yml','patches/recovery115.js','patches/recovery115.py','patches/browser115.cjs']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: recovery115
+  cancel-in-progress: true
+jobs:
+  candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Retrieve exact validated v1.14
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/48114545282" --jq '.conclusion' | grep -Fx success
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16193661258/zip" >/tmp/base.zip
+          echo '3df06a9fdff91c4dae9cad54918e1287287b45e464c738eac18ca06ff8f13b23  /tmp/base.zip' | sha256sum -c -
+          mkdir /tmp/site115
+          unzip -q /tmp/base.zip -d /tmp/site115
+          python3 patches/recovery115.py /tmp/site115
+          node --check /tmp/site115/recovery115.js
+      - name: Recovery and regression browser checks
+        env:
+          SITE_URL: http://127.0.0.1:8765/
+        run: |
+          set -eu
+          npm install --no-save --ignore-scripts playwright@1.56.1
+          npx playwright install chromium
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory /tmp/site115 >/tmp/http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS "$SITE_URL" -o /dev/null
+          node patches/browser115.cjs
+          node patches/browser114.cjs
+          node patches/browser110.cjs
+          node patches/browser111.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: recovery115-qa-results
+          path: |
+            recovery115-results.json
+            rush114-results.json
+            browser-results.json
+            v111-results.json
+            *.png
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: recovery115-candidate
+          path: /tmp/site115/
+          include-hidden-files: true
