@@ -1,0 +1,126 @@
+name: v1.12.1 integrated candidate
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["v1.11.1 song integration candidate"]
+    types: [completed]
+  push:
+    branches: [main]
+    paths: ['.github/workflows/integrate112.yml','patches/integrate112.py']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: integrated112
+  cancel-in-progress: false
+jobs:
+  integration:
+    if: ${{ github.event_name != 'workflow_run' || (github.event.workflow_run.id == 48092694322 && github.event.workflow_run.conclusion == 'success') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - id: source
+        name: Verify source candidates
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/48092694322" > /tmp/song-run.json
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/48092694322/artifacts" > /tmp/song-artifacts.json
+          python3 - <<'PY'
+          import json,os,re
+          r=json.load(open('/tmp/song-run.json'))
+          assert r['head_sha']=='9eb3b164410425ed185e861cb0a5f3b806b93625'
+          ready=r['status']=='completed' and r['conclusion']=='success'
+          with open(os.environ['GITHUB_OUTPUT'],'a') as f:
+              f.write('ready='+str(ready).lower()+'\n')
+              if ready:
+                  a=[a for a in json.load(open('/tmp/song-artifacts.json'))['artifacts'] if a['name']=='v1111-site-validated' and not a['expired']]
+                  assert len(a)==1 and re.fullmatch(r'sha256:[0-9a-f]{64}',a[0]['digest'])
+                  f.write('id='+str(a[0]['id'])+'\ndigest='+a[0]['digest'][7:]+'\n')
+          if not ready: print('Song not yet approved; no integration or deployment performed.')
+          PY
+      - uses: actions/setup-node@v4
+        if: steps.source.outputs.ready == 'true'
+        with:
+          node-version: '22'
+      - name: Merge exact verified builds
+        if: steps.source.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SONG_ID: ${{ steps.source.outputs.id }}
+          SONG_DIGEST: ${{ steps.source.outputs.digest }}
+        run: |
+          set -eu
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/48092459933" --jq '.conclusion' | grep -Fx success
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16182396036/zip" > /tmp/motion.zip
+          echo '6c80c89f08b43a2a8f343d8a336d3f311b2970fe4b6bd34e8fb5960f5b91a3c5  /tmp/motion.zip' | sha256sum -c -
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$SONG_ID/zip" > /tmp/song.zip
+          echo "$SONG_DIGEST  /tmp/song.zip" | sha256sum -c -
+          mkdir /tmp/song /tmp/integrated
+          unzip -q /tmp/song.zip -d /tmp/song
+          unzip -q /tmp/motion.zip -d /tmp/integrated
+          python3 patches/integrate112.py /tmp/song /tmp/integrated
+          node --check /tmp/integrated/reach111.js
+          node --check /tmp/integrated/dialogue112.js
+      - name: Install browser
+        if: steps.source.outputs.ready == 'true'
+        run: |
+          npm install --no-save --ignore-scripts playwright@1.56.1
+          npx playwright install chromium
+      - name: Verify integrated gameplay and audio
+        if: steps.source.outputs.ready == 'true'
+        env:
+          SITE_URL: http://127.0.0.1:8765/
+        run: |
+          set -eu
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory /tmp/integrated >/tmp/http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS "$SITE_URL" -o /dev/null
+          node patches/browser110.cjs
+          node patches/browser111.cjs
+          node <<'JS'
+          const {chromium}=require('playwright'),a=require('node:assert/strict'),fs=require('node:fs');
+          (async()=>{const b=await chromium.launch({headless:true,args:['--autoplay-policy=no-user-gesture-required']});const results=[];
+          try{for(const viewport of [{width:1440,height:900},{width:390,height:844}]){
+            const p=await b.newPage({viewport}),errors=[];p.on('pageerror',e=>errors.push(String(e)));
+            await p.goto(process.env.SITE_URL);
+            a.equal(await p.locator('#themePick16').inputValue(),'new_song');
+            a.equal(await p.locator('#dd112ExperimentalMotion').isChecked(),false);
+            await p.evaluate(()=>{$('motion09').checked=false;$('music').checked=false;$('sound').checked=false;$('voice').checked=true;$('faceOn16').checked=true;$('speed').value='.45';});
+            const before=await p.evaluate(()=>({state:JSON.stringify(state),fired,paidBalls,queue:queue.length}));
+            for(let n=1;n<=9;n++){
+              await p.locator('#dd111Horse').selectOption(String(n));await p.locator('#dd111Pick').selectOption('dialog');
+              const prev=await p.evaluate(()=>DD112DialogueTrace().filter(e=>e.type==='line-end').length);
+              await p.locator('#dd111Demo').click();
+              await p.waitForFunction(prev=>DD112DialogueTrace().filter(e=>e.type==='line-end').length>=prev+2,prev,{timeout:30000});
+              await p.waitForFunction(()=>!busy&&!$('dd111Stage').classList.contains('on'),{},{timeout:15000});
+            }
+            const trace=await p.evaluate(()=>DD112DialogueTrace());
+            a.equal(new Set(trace.filter(e=>e.type==='line-end'&&e.heard).map(e=>e.n)).size,9);
+            a.equal(new Set(trace.filter(e=>e.type==='face'&&e.pose==='talk').map(e=>e.n)).size,9);
+            a.equal(trace.filter(e=>e.type==='fallback').length,0);
+            const after=await p.evaluate(()=>({state:JSON.stringify(state),fired,paidBalls,queue:queue.length}));
+            a.deepEqual(after,before);a.deepEqual(errors,[]);
+            results.push({viewport,speakers:9,lines:18,defaultSong:'new_song',experimentalDefault:false,stateUnchanged:true});await p.close();
+          }}finally{await b.close();fs.writeFileSync('integrated112-results.json',JSON.stringify(results,null,2));}
+          })().catch(e=>{console.error(e);process.exitCode=1;});
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.source.outputs.ready == 'true'
+        with:
+          name: integrated112-qa-results
+          path: |
+            browser-results.json
+            v111-results.json
+            integrated112-results.json
+            *.png
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: steps.source.outputs.ready == 'true'
+        with:
+          name: integrated112-candidate
+          path: /tmp/integrated/
+          include-hidden-files: true
