@@ -5,7 +5,8 @@ root=Path(sys.argv[1])
 def edit(p, replacements):
     s=p.read_text(encoding='utf-8')
     for a,b in replacements:
-        if s.count(a)!=1: raise RuntimeError(f'{p}: expected exactly one match: {a[:90]}')
+        expected=2 if a.startswith('playFilm16('+chr(96)+'assets/story16_') else 1
+        if s.count(a)!=expected: raise RuntimeError(f'{p}: expected {expected} matches: {a[:90]}, actual {s.count(a)}')
         s=s.replace(a,b)
     p.write_text(s,encoding='utf-8')
 physics=[
