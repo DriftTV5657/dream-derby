@@ -37,8 +37,14 @@ jobs:
           path: /tmp/song
       - name: Build candidate
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y ffmpeg
+          npm install --no-save --ignore-scripts @ffmpeg-installer/linux-x64@4.1.0 @ffprobe-installer/linux-x64@5.2.0 playwright@1.56.1
+          mkdir -p /tmp/dd-bin
+          ln -s "$PWD/node_modules/@ffmpeg-installer/linux-x64/ffmpeg" /tmp/dd-bin/ffmpeg
+          ln -s "$PWD/node_modules/@ffprobe-installer/linux-x64/ffprobe" /tmp/dd-bin/ffprobe
+          export PATH="/tmp/dd-bin:$PATH"
+          echo /tmp/dd-bin >> "$GITHUB_PATH"
+          ffmpeg -version | head -1
+          ffprobe -version | head -1
           python3 patches/v111.py /tmp/candidate /tmp/song
           node --check /tmp/candidate/reach111.js
       - name: Check immutable outcome and presentation plans
@@ -60,8 +66,7 @@ jobs:
           JS
       - name: Install Chromium
         run: |
-          npm install --no-save --ignore-scripts playwright@1.56.1
-          npx playwright install --with-deps chromium
+          npx playwright install chromium
       - name: Browser regression and new presentations
         env:
           SITE_URL: http://127.0.0.1:8765/
@@ -70,10 +75,9 @@ jobs:
           server=$!
           trap 'kill "$server" || true' EXIT
           curl --retry 10 --retry-connrefused --retry-delay 1 -fsS "$SITE_URL" -o /dev/null
-          node patches/browser110.cjs
-          node patches/browser111.cjs
           python3 patches/song111_release.py /tmp/candidate
           node --check /tmp/candidate/reach111.js
+          node patches/browser110.cjs
           node patches/browser111.cjs
       - uses: actions/upload-artifact@v4
         if: always()
