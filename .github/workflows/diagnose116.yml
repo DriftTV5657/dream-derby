@@ -1,0 +1,54 @@
+name: Diagnose repeated normal reach freeze
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/diagnose116.yml','patches/browser116-diagnose.cjs']
+permissions:
+  contents: read
+jobs:
+  reproduce:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Inspect exact currently deployed recovery build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16194517262/zip" >/tmp/site.zip
+          echo '15449ba3ffea67be63fdc46cd336086202ff5c94991239de3ecdbcd86bf8b5aa  /tmp/site.zip' | sha256sum -c -
+          mkdir /tmp/site
+          unzip -q /tmp/site.zip -d /tmp/site
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          s=Path('/tmp/site/index.html').read_text()
+          for needle in ['async function consume','async function play','async function spin','async function race','function sleep','function waitPush','pushResolve=','await dd110Spin','async function shot10','async function push','async function startBonus']:
+              i=s.find(needle)
+              if i>=0:print('\nSOURCE '+needle+'\n'+s[max(0,i-100):i+3500])
+          PY
+      - name: Reproduce real reach with normal effects and audio
+        env:
+          SITE_URL: http://127.0.0.1:8765/
+        run: |
+          set -eu
+          npm install --no-save --ignore-scripts playwright@1.56.1
+          npx playwright install chromium
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory /tmp/site >/tmp/http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS "$SITE_URL" -o /dev/null
+          node patches/browser116-diagnose.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: freeze116-diagnostics
+          path: |
+            stall116-results.json
+            stall-*.png
+          if-no-files-found: ignore
