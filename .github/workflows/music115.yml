@@ -1,0 +1,101 @@
+name: v1.15 final music and selection candidate
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/music115.yml','patches/music115.py','patches/music115-inst.py','patches/music115-tests.py']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: music115-final
+  cancel-in-progress: true
+jobs:
+  candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Retrieve exact approved candidate and accepted audio
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          for id in 48236435811 48244533401 48247789490; do gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" --jq '.conclusion' | grep -Fx success; done
+          mkdir /tmp/site /tmp/op /tmp/chars /tmp/inst
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16254510187/zip" >/tmp/base.zip
+          echo 'c10e2aa0a08ef18fe142649d8f8be85d4b501b1c6631ca345626d7b808e894d4  /tmp/base.zip' | sha256sum -c -
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16255862745/zip" >/tmp/op.zip
+          echo 'de1d6b1100bed151dc79850b5f58b6247b38834216124326e95a0804c1012e8a  /tmp/op.zip' | sha256sum -c -
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16258046701/zip" >/tmp/chars.zip
+          echo '05c253dbdeb3c86e044cdc1405b9edeed4eac9cedcd0e6e29f85d2dd3640635f  /tmp/chars.zip' | sha256sum -c -
+          unzip -q /tmp/base.zip -d /tmp/site
+          unzip -q /tmp/op.zip -d /tmp/op
+          unzip -q /tmp/chars.zip -d /tmp/chars
+      - name: Generate matching instrumental audio and integrate
+        run: |
+          set -eu
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends fluidsynth fluid-soundfont-gm ffmpeg
+          python3 -m venv /tmp/song-venv
+          /tmp/song-venv/bin/pip install numpy==2.2.6 mido==1.3.3
+          /tmp/song-venv/bin/python patches/music115-inst.py /tmp/inst /usr/share/sounds/sf2/FluidR3_GM.sf2
+          python3 patches/music115.py /tmp/site /tmp/op /tmp/chars /tmp/inst
+          node --check /tmp/site/rush113.js
+          node --check /tmp/site/reach111.js
+          python3 - <<'PY'
+          from pathlib import Path
+          import zipfile,re,json,subprocess
+          p=Path('/tmp/site')
+          with zipfile.ZipFile('/tmp/base.zip') as z:
+              for n in z.namelist():
+                  if not n.endswith('/') and n not in ('index.html','rush113.js','reach111.js'):
+                      assert z.read(n)==(p/n).read_bytes(),n
+              before=z.read('index.html').decode();after=(p/'index.html').read_text()
+              assert re.search(r'function draw\(mode,.*?\}async function spin',before).group()==re.search(r'function draw\(mode,.*?\}async function spin',after).group()
+              assert "o={...o,route:o.route??'normal'}" in after
+          rows=json.loads((p/'music115-report.json').read_text())
+          for r in rows:
+              n=r['n'];paths=['op119_ritsu.ogg' if n==0 else f'character120_{n:02d}.ogg',f'new115_inst_{n:02d}.ogg']
+              for f in paths:
+                  d=float(subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','default=nk=1:nw=1',str(p/'assets'/f)]))
+                  assert abs(d-r['duration'])<.3,(f,d,r['duration'])
+          for f in ('opening16_pop.webm','opening16_pop_inst.webm'):
+              d=float(subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','default=nk=1:nw=1',str(p/'assets'/f)]))
+              assert 65<d<68,(f,d)
+          print('PASS existing assets unchanged, exact draw unchanged, ten vocal + ten instrumental durations and both OP films')
+          PY
+      - name: Browser regression
+        env:
+          SITE_URL: http://127.0.0.1:8765/
+        run: |
+          set -eu
+          python3 patches/music115-tests.py
+          npm install --no-save --ignore-scripts playwright@1.56.1
+          npx playwright install chromium
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory /tmp/site >/tmp/http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS "$SITE_URL" -o /dev/null
+          node patches/browser-select115-music115.cjs
+          node patches/browser114-music115.cjs
+          node patches/browser115.cjs
+          node patches/browser110-music115.cjs
+          node patches/browser111-music115.cjs
+          node patches/browser116-fixed.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: music115-qa-results
+          path: |
+            *.png
+            *results.json
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: music115-candidate
+          path: /tmp/site/
+          include-hidden-files: true
