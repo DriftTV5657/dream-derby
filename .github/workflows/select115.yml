@@ -1,0 +1,80 @@
+name: v1.15 character selection candidate
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/select115.yml','patches/select115.py','patches/select115-ui.js','patches/browser-select115.cjs']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: select115
+  cancel-in-progress: true
+jobs:
+  candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact stable v1.14.2 base
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/48229748647" --jq '.conclusion' | grep -Fx success
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16250796468/zip" >/tmp/base.zip
+          echo '0216a962880dc8cddf14a497e18537f9e137e2e25ea6aa2efaaae5b651cb9b0e  /tmp/base.zip' | sha256sum -c -
+          mkdir /tmp/select115
+          unzip -q /tmp/base.zip -d /tmp/select115
+          python3 patches/select115.py /tmp/select115
+          node --check /tmp/select115/rush113.js
+          python3 - <<'PY'
+          import zipfile
+          from pathlib import Path
+          p=Path('/tmp/select115')
+          with zipfile.ZipFile('/tmp/base.zip') as z:
+              assert z.read('index.html').decode().replace('安定性修正版 v1.14.2','キャラクター選択刷新 v1.15')==(p/'index.html').read_text()
+              for n in z.namelist():
+                  if not n.endswith('/') and n not in ('index.html','rush113.js'):
+                      assert z.read(n)==(p/n).read_bytes(),n
+              assert z.read('rush113.js').split(b"if(typeof document")[0]==(p/'rush113.js').read_bytes().split(b"if(typeof document")[0]
+          print('Verified unchanged draw source, original illustrations, sound, music, recovery and probabilities.')
+          PY
+      - name: LCD character selection and regression
+        env:
+          SITE_URL: http://127.0.0.1:8765/
+        run: |
+          set -eu
+          npm install --no-save --ignore-scripts playwright@1.56.1
+          npx playwright install chromium
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory /tmp/select115 >/tmp/http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS "$SITE_URL" -o /dev/null
+          node patches/browser-select115.cjs
+          node patches/browser115.cjs
+          node patches/browser114.cjs
+          node patches/browser116-fixed.cjs
+          node patches/browser110.cjs
+          node patches/browser111.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: select115-qa-results
+          path: |
+            select115-results.json
+            recovery115-results.json
+            rush114-results.json
+            freeze116-results.json
+            browser-results.json
+            v111-results.json
+            *.png
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: select115-candidate
+          path: /tmp/select115/
+          include-hidden-files: true
