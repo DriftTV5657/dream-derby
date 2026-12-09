@@ -1,0 +1,74 @@
+name: v1.14.2 root cause freeze fix
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/freeze116.yml','patches/freeze116.py','patches/browser116-fixed.cjs']
+permissions:
+  contents: read
+concurrency:
+  group: freeze116
+  cancel-in-progress: true
+jobs:
+  candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Retrieve exact currently published candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/48117788928" --jq '.conclusion' | grep -Fx success
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16194517262/zip" >/tmp/base.zip
+          echo '15449ba3ffea67be63fdc46cd336086202ff5c94991239de3ecdbcd86bf8b5aa  /tmp/base.zip' | sha256sum -c -
+          mkdir /tmp/site116
+          unzip -q /tmp/base.zip -d /tmp/site116
+          python3 patches/freeze116.py /tmp/site116
+          node --check /tmp/site116/recovery115.js
+          python3 - <<'PY'
+          import zipfile
+          from pathlib import Path
+          with zipfile.ZipFile('/tmp/base.zip') as z:
+              for name in z.namelist():
+                  if not name.endswith('/') and name not in ('index.html','recovery115.js'):
+                      assert z.read(name)==(Path('/tmp/site116')/name).read_bytes(),name
+          print('Every other file unchanged, including audio, art, draw and payout modules.')
+          PY
+      - name: Standard effect real reach regression and recovery
+        env:
+          SITE_URL: http://127.0.0.1:8765/
+        run: |
+          set -eu
+          npm install --no-save --ignore-scripts playwright@1.56.1
+          npx playwright install chromium
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory /tmp/site116 >/tmp/http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS "$SITE_URL" -o /dev/null
+          node patches/browser116-fixed.cjs
+          node patches/browser115.cjs
+          node patches/browser114.cjs
+          node patches/browser110.cjs
+          node patches/browser111.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: freeze116-qa-results
+          path: |
+            freeze116-results.json
+            recovery115-results.json
+            rush114-results.json
+            browser-results.json
+            v111-results.json
+            *.png
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: freeze116-candidate
+          path: /tmp/site116/
+          include-hidden-files: true
