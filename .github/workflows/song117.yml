@@ -1,0 +1,71 @@
+name: Song117 full recomposition audition
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/song117.yml','patches/song117.py','music/song117-leadsheets.json']
+permissions:
+  contents: read
+concurrency:
+  group: song117-audition
+  cancel-in-progress: true
+jobs:
+  songs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install MIDI and audio production tools
+        run: |
+          set -eu
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends fluidsynth fluid-soundfont-gm
+          test -s /usr/share/sounds/sf2/FluidR3_GM.sf2
+          cat /usr/share/doc/fluid-soundfont-gm/copyright
+          npm install --no-save --ignore-scripts @ffmpeg-installer/linux-x64@4.1.0
+          mkdir /tmp/dd-bin
+          install -m 0755 node_modules/@ffmpeg-installer/linux-x64/ffmpeg /tmp/dd-bin/ffmpeg
+          echo /tmp/dd-bin >> "$GITHUB_PATH"
+          python3 -m venv /tmp/song-venv
+          /tmp/song-venv/bin/pip install --timeout 30 --retries 2 numpy==2.2.6 mido==1.3.3
+          /tmp/song-venv/bin/python -m py_compile patches/song117.py
+      - name: Start verified singing engine
+        run: |
+          set -eu
+          image='voicevox/voicevox_engine@sha256:5bab72a79a45f2ad899a531200042800e149670d3b2ad7a5a1d66e5671ddfd3b'
+          docker pull "$image"
+          docker run -d --name song117 -p 127.0.0.1:50021:50021 "$image"
+          curl --retry 40 --retry-delay 3 --retry-all-errors -fsS http://127.0.0.1:50021/version
+      - name: Render ten independent songs and verify complete audio
+        run: |
+          set -eu
+          /tmp/song-venv/bin/python patches/song117.py /tmp/song117 50021 /usr/share/sounds/sf2/FluidR3_GM.sf2
+          python3 - <<'PY'
+          import json,hashlib
+          from pathlib import Path
+          p=Path('/tmp/song117')
+          r=json.loads((p/'song117-report.json').read_text())
+          assert [x['n'] for x in r]==list(range(10))
+          assert len({x['sha256'] for x in r})==10
+          for x in r:
+              assert 40<x['duration']<75 and x['sustained_notes']>=10 and x['voice_rms']>0.001
+              assert x['mix_peak']<=.93 and x['range'][1]-x['range'][0]>=7
+              assert hashlib.sha256((p/f"song117_{x['n']:02d}.ogg").read_bytes()).hexdigest()==x['sha256']
+          assert not list(p.rglob('*.wav'))
+          PY
+          cp /usr/share/doc/fluid-soundfont-gm/copyright /tmp/song117/SOUNDFONT-CREDIT.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: song117-listening-audition
+          path: |
+            /tmp/song117/*.ogg
+            /tmp/song117/*.json
+            /tmp/song117/*.txt
+          if-no-files-found: ignore
+      - name: Engine diagnostics
+        if: always()
+        run: docker logs --tail 60 song117 || true
