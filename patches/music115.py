@@ -21,8 +21,15 @@ for n in range(10):
  shutil.copyfile(f,assets/f.name)
 # Existing opening artwork only: loop the original visual sequence and use
 # the accepted new score. No old baked-in audio. Captions handled by page.
-for variant,audio in [('pop',assets/'op119_ritsu.ogg'),('pop_inst',assets/'new115_inst_00.ogg')]:
- subprocess.run(['ffmpeg','-nostdin','-v','error','-y','-stream_loop','-1','-i',str(assets/'opening16_new_song.webm'),'-i',str(audio),'-map','0:v:0','-map','1:a:0','-c:v','copy','-c:a','libopus','-b:a','128k','-shortest',str(assets/f'opening16_{variant}.webm')],check=True)
+# Strip old audio first; loop a video-only file a finite number of times.
+# Explicit duration prevents the unbounded stream-copy loop on WebM.
+import tempfile
+with tempfile.TemporaryDirectory() as tmp:
+ visual=Path(tmp)/'visual.webm'
+ subprocess.run(['ffmpeg','-nostdin','-v','error','-y','-i',str(assets/'opening16_new_song.webm'),'-map','0:v:0','-c','copy',str(visual)],check=True)
+ for variant,audio in [('pop',assets/'op119_ritsu.ogg'),('pop_inst',assets/'new115_inst_00.ogg')]:
+  duration=float(subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','default=nk=1:nw=1',str(audio)]))
+  subprocess.run(['ffmpeg','-nostdin','-v','error','-y','-stream_loop','3','-i',str(visual),'-i',str(audio),'-map','0:v:0','-map','1:a:0','-c:v','copy','-c:a','libopus','-b:a','128k','-t',str(duration),str(assets/f'opening16_{variant}.webm')],check=True,timeout=120)
 r=site/'rush113.js';s=r.read_text()
 def change(old,new):
  global s
