@@ -17,7 +17,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   approved:
-    if: ${{ github.event_name != 'workflow_run' || ((github.event.workflow_run.id == 48081935014 || github.event.workflow_run.id == 48094036965 || github.event.workflow_run.id == 48103296993 || github.event.workflow_run.id == 48114545282 || github.event.workflow_run.id == 48117788928 || github.event.workflow_run.id == 48229748647 || github.event.workflow_run.id == 48347427705) && github.event.workflow_run.conclusion == 'success') }}
+    if: ${{ github.event_name != 'workflow_run' || ((github.event.workflow_run.id == 48081935014 || github.event.workflow_run.id == 48094036965 || github.event.workflow_run.id == 48103296993 || github.event.workflow_run.id == 48114545282 || github.event.workflow_run.id == 48117788928 || github.event.workflow_run.id == 48229748647 || github.event.workflow_run.id == 48459618915) && github.event.workflow_run.conclusion == 'success') }}
     runs-on: ubuntu-24.04
     outputs:
       ready: ${{ steps.check.outputs.ready }}
@@ -31,14 +31,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          for id in 48347427705 48229748647 48117788928 48114545282 48103296993 48094036965 48081935014; do
+          for id in 48459618915 48229748647 48117788928 48114545282 48103296993 48094036965 48081935014; do
             gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" > "/tmp/run-$id.json"
             gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/artifacts" > "/tmp/artifacts-$id.json"
           done
           python3 - <<'PY'
           import os,json,re
           candidates=[
-              (48347427705,'0b4a4628be0de7ac36e1ee5fb33654a578cf98c3','music115-candidate','1.15'),
+              (48459618915,'6e6d60d7114642bfb6aceef297105ec1ccae3d90','music115-candidate','1.15'),
               (48229748647,'c83aec82677ec6209962964c58e052e33f17e1e4','freeze116-candidate','1.14.2'),
               (48117788928,'1ee8ff0c8e907f32afa955465956f5e727478206','recovery115-candidate','1.14.1'),
               (48114545282,'f69894e1d43b8d7cbc3c96ffee145e00b3bb007d','vocal114-integrated-candidate','1.14'),
