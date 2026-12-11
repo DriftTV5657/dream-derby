@@ -56,6 +56,12 @@
  .dg116 .deck{grid-template-columns:minmax(0,1fr) 92px;min-width:0}
  .dg116 .deck>*{min-width:0}
  .layout:has(.dg116) select{max-width:100%;min-width:0}
+ .layout:has(.dg116) .panel{width:100%;min-width:0!important;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+ .layout:has(.dg116) .panel .stats{grid-template-columns:repeat(2,minmax(0,1fr));min-width:0}
+ .layout:has(.dg116) .panel .stat,.layout:has(.dg116) .panel .spec{min-width:0;max-width:100%;box-sizing:border-box}
+ .layout:has(.dg116) .panel .spec>*{min-width:0;white-space:normal;overflow-wrap:anywhere}
+ .layout:has(.dg116) .panel .heading{flex-wrap:wrap;min-width:0}
+ .layout:has(.dg116) .panel button{max-width:100%;white-space:normal}
  .layout:has(.dg116) .settings{min-width:0;overflow-wrap:anywhere}
  .layout:has(.dg116) .settings>*{min-width:0;max-width:100%;box-sizing:border-box}
  #dg116settings{max-width:100%;box-sizing:border-box}
