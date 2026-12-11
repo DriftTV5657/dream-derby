@@ -1,0 +1,93 @@
+/* DREAM GATE v1.16 — presentation only; no RNG or game state writes. */
+(()=>{
+ 'use strict';
+ const cab=document.querySelector('.cabinet'),lcd=$('lcd'),board=$('board');
+ if(!cab||!lcd||!board)return;
+ cab.classList.add('dg116');
+ const css=document.createElement('style');
+ css.textContent=String.raw`
+ .wrap:has(.dg116){width:min(100%,1160px)}
+ .layout:has(.dg116){grid-template-columns:minmax(0,690px) minmax(0,260px);gap:20px}
+ .dg116{--dg-light:#65b68e;--dg-metal:linear-gradient(116deg,#51370e,#dbaf57 20%,#fff0af 36%,#91601d 49%,#e6c477 65%,#584013 95%);padding:13px;border-radius:36px 36px 22px 22px;background:linear-gradient(110deg,#080b0a 0%,#343c39 3%,#0a1110 7%,#bb8a34 9%,#e7c477 10%,#08291c 12%,#153a2c 15%,#0a1210 18% 82%,#154332 85%,#d1aa54 90%,#252d28 94%,#060908 100%);box-shadow:0 0 0 2px #a37c39,0 16px 35px #000a;isolation:isolate}
+ .dg116 .inner{background:linear-gradient(135deg,#0f221b,#080d0d 50%,#10291e);padding:7px;border-color:#c9a454}
+ .dg116 .mast{background:linear-gradient(160deg,#07110d,#184534 45%,#0a1711 65%,#101714);border:3px ridge #d7b56c;padding:11px 48px}
+ .dg116 .mast:before,.dg116 .mast:after{box-shadow:0 0 8px color-mix(in srgb,var(--dg-light) 65%,transparent);border-color:#d4b678}
+ .dg116 .mast .logo{color:#fff0b2;text-shadow:0 -1px #fff,1px 2px #9e6a24,2px 4px #35280e;font-size:clamp(19px,3.5vw,36px)}
+ .dg116 .eng{letter-spacing:.24em}.dg116 .subtitle{color:#e9e2cc}
+ .dg116 .board{border-color:#caaa61;box-shadow:0 0 0 2px #503e20}
+ .dg116 .board .lcd{border-color:#dbb96a;box-shadow:0 0 0 3px #211f19,inset 0 0 10px #000}
+ .dg116 .lcdtop,.dg116 .message,.dg116 .caption{ text-shadow:0 1px 3px #000,0 0 5px #000}
+ .dg116 .board .lcdtop{font-size:clamp(9px,3.5cqw,14px)}
+ .dg116 .holdrow .small,.dg116 .roundmeter{color:#ede7d4}
+ .dg116 .deck{background:linear-gradient(130deg,#1c392d,#101614 40%,#0b0f10);border-color:#d2b56b}
+ .dg116 .push{border:6px ridge #dab55d;background:radial-gradient(ellipse at 37% 16%,#fffad3,#f0bc50 24%,#b77b22 50%,#52300e 95%);box-shadow:0 5px 0 #352711,inset 0 0 8px #fff9;color:#241306;text-shadow:0 1px #ffebae}
+ .dg116 .push:disabled{opacity:.75}.dg116 .push:not(:disabled){outline-color:var(--dg-light);box-shadow:0 4px 0 #352711,0 0 13px var(--dg-light),inset 0 0 8px #fff}
+ .dg116 .push:not(:disabled):active{transform:translateY(3px);box-shadow:0 1px 0 #352711}
+ .dg116 .dg-rail{position:absolute;top:12%;bottom:12%;width:6px;pointer-events:none;z-index:4;border:1px solid #d6bc73;border-radius:12px;display:flex;flex-direction:column;justify-content:space-around;padding:2px;background:#11251c}
+ .dg116 .dg-rail.left{left:3px}.dg116 .dg-rail.right{right:3px}
+ .dg-rail i{display:block;width:100%;height:7%;border-radius:5px;background:var(--dg-light);box-shadow:0 0 5px var(--dg-light);opacity:.55;transition:background .35s,opacity .35s}
+ .dg116[data-dg-active] .dg-rail i{opacity:1;box-shadow:0 0 10px var(--dg-light)}
+ .dg116[data-dg-active] .mast{border-color:var(--dg-light)}
+ .dg116 .dg-mech{position:absolute;inset:0 0 var(--hold09,20%);pointer-events:none;z-index:31;overflow:hidden;visibility:hidden}
+ .dg116 .dg-mech.on{visibility:visible}
+ .dg-drop{position:absolute;top:0;left:9%;width:82%;height:55%;display:grid;place-items:center;transform:translateY(-115%);transition:transform .27s cubic-bezier(.2,.7,.25,1);filter:drop-shadow(0 7px 3px #000b)}
+ .dg-drop svg{width:100%;height:100%}
+ .dg-mech.on[data-kind=drop] .dg-drop,.dg-mech.on[data-kind=shoe] .dg-drop{transform:translateY(9%)}
+ .dg-mech[data-kind=shoe] .dg-logo{display:none}.dg-mech:not([data-kind=shoe]) .dg-shoe{display:none}
+ .dg-door{position:absolute;top:9%;bottom:8%;width:50%;background:repeating-linear-gradient(90deg,#12271f 0 13%,#c1a05d 13% 16%,#21382c 16% 29%,#d4b879 29% 31%);border:5px ridge #d6b367;transition:transform .28s ease;box-shadow:0 4px 7px #000b}
+ .dg-door.left{left:0;transform:translateX(-110%)}.dg-door.right{right:0;transform:translateX(110%)}
+ .dg-mech.on[data-kind=gate] .dg-door{transform:translateX(0)}
+ .dg-mech[data-kind=gate] .dg-drop{visibility:hidden}
+ .dg-mech .dg-gateword{position:absolute;top:40%;width:100%;font-weight:1000;font-size:clamp(12px,7cqw,30px);text-align:center;color:#fff5bc;text-shadow:0 2px 3px #000;visibility:hidden}
+ .dg-mech.on[data-kind=gate] .dg-gateword{visibility:visible}
+ #dg116settings{margin:8px 0;padding:8px;background:#16241d;border:1px solid #867044;border-radius:7px;font-size:12px}
+ #dg116settings label{display:block;margin:5px 0}#dg116settings button{font-size:11px;padding:5px 7px;margin:2px}
+ @media(max-width:760px){.layout:has(.dg116){grid-template-columns:minmax(0,1fr);gap:10px}.dg116{padding:6px;border-radius:18px}.dg116 .inner{padding:3px}.dg116 .mast{padding:8px 31px}.dg116 .mast .logo{font-size:clamp(17px,5vw,29px)}.dg116 .dg-rail{width:3px;padding:0}.dg116 .dg-rail.left{left:1px}.dg116 .dg-rail.right{right:1px}.dg116 .push{border-width:4px}.dg116 .board .lcd{border-width:2px}}
+ @media(prefers-reduced-motion:reduce){.dg116 *, .dg116 *:before,.dg116 *:after{transition:none!important}.dg-mech{display:none!important}}
+ .dg116[data-dg-muted] .dg-mech{display:none!important}.dg116[data-dg-muted] .dg-rail i{box-shadow:none!important;opacity:.4!important}
+ `;
+ document.head.append(css);
+ for(const side of ['left','right']){const rail=document.createElement('div');rail.className='dg-rail '+side;rail.setAttribute('aria-hidden','true');rail.innerHTML='<i></i>'.repeat(8);cab.append(rail);}
+ const mech=document.createElement('div');mech.className='dg-mech';mech.setAttribute('aria-hidden','true');mech.innerHTML='<div class="dg-door left"></div><div class="dg-door right"></div><div class="dg-gateword">DREAM GATE</div><div class="dg-drop"><svg viewBox="0 0 340 130" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="dg116gold" x2="0.15" y2="1"><stop stop-color="#fff1ba"/><stop offset=".24" stop-color="#b37b24"/><stop offset=".47" stop-color="#ffe9a0"/><stop offset=".72" stop-color="#8b5817"/><stop offset="1" stop-color="#eac16b"/></linearGradient></defs><g class="dg-logo"><path d="M18 35 66 12H274L322 35 310 95 170 121 30 95Z" fill="#10291d" stroke="url(#dg116gold)" stroke-width="9"/><path d="m133 20-8-17 26 12 19-15 19 15 26-12-8 17z" fill="url(#dg116gold)" stroke="#f9deb0"/><text x="170" y="68" text-anchor="middle" font-family="Georgia,serif" font-size="34" font-weight="bold" fill="#fff1bd" stroke="#704510" stroke-width=".7">DREAM</text><text x="170" y="96" text-anchor="middle" font-family="Georgia,serif" font-size="29" font-weight="bold" fill="url(#dg116gold)">DERBY</text></g><g class="dg-shoe"><path d="M112 9 140 27Q100 95 170 102Q240 95 200 27L228 9Q285 112 170 126Q55 112 112 9Z" fill="url(#dg116gold)" stroke="#fff0b4" stroke-width="4"/><g fill="#241a12" stroke="#f1d69b"><circle cx="119" cy="44" r="5"/><circle cx="117" cy="70" r="5"/><circle cx="136" cy="96" r="5"/><circle cx="204" cy="96" r="5"/><circle cx="223" cy="70" r="5"/><circle cx="221" cy="44" r="5"/></g></g></svg></div>';
+ lcd.append(mech);
+ const settings=document.createElement('div');settings.id='dg116settings';settings.innerHTML='<b>DREAM GATE　筐体設定</b><label><input type="checkbox" id="dg116enabled" checked> 役物・筐体発光</label><small>画面演出の確認（抽選なし）</small><div><button type="button" data-dg="drop">ロゴ落下</button><button type="button" data-dg="gate">ゲート開閉</button><button type="button" data-dg="shoe">黄金蹄鉄</button><button type="button" data-dg="frame">枠発光</button></div>';
+ $('dd111Preview').after(settings);
+ const enabled=$('dg116enabled'),reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+ try{enabled.checked=localStorage.getItem('dg116-enabled')!=='off';}catch{}
+ let timer=null,trace=[],serial=0,kind='',lastAt=0;
+ const color={drop:'#d2b96a',gate:'#87b9a4',shoe:'#e8c96f',frame:'#e9d8a5'};
+ const ambient=()=>{let c=({normal:'#65b68e',rush:'#c6a66a',upper:'#b4a2db',time:'#76a9d4'})[state.mode]||'#65b68e';if(state.mode==='normal'&&Number(stageId)===4)c='#809fcd';cab.style.setProperty('--dg-light',c)};
+ function clear(){clearTimeout(timer);timer=null;mech.classList.remove('on');delete mech.dataset.kind;delete cab.dataset.dgActive;kind='';ambient();}
+ function sync(){cab.toggleAttribute('data-dg-muted',!enabled.checked||reduced());if(!enabled.checked||reduced())clear();}
+ enabled.onchange=()=>{try{localStorage.setItem('dg116-enabled',enabled.checked?'on':'off')}catch{}sync()};
+ function effect(k,preview=false){
+  if(!enabled.checked||reduced()||!Object.hasOwn(color,k))return false;
+  if(!preview&&$('dd115Select')&&!$('dd115Select').hidden)return false;
+  if(!preview&&performance.now()-lastAt<500)return false;
+  clear();lastAt=performance.now();kind=k;const id=++serial;
+  cab.dataset.dgActive=k;cab.style.setProperty('--dg-light',color[k]);
+  mech.dataset.kind=k;if(k!=='frame'){void mech.offsetWidth;mech.classList.add('on');}
+  trace.push({k,preview});if(trace.length>120)trace.shift();
+  if(k!=='frame'&&$('sound').checked)try{sound(k==='gate'?[150,210]:[110,165,330]);}catch{}
+  timer=setTimeout(()=>{if(id!==serial)return;mech.classList.remove('on');timer=setTimeout(clear,300);},k==='frame'?650:450);
+  return true;
+ }
+ settings.querySelectorAll('button[data-dg]').forEach(b=>b.onclick=()=>{if(!busy&&!bonus&&!demoActive)effect(b.dataset.dg,true)});
+ // Only observe already selected presentation states, never roll or modify outcomes.
+ const oldHeat=setHeat;
+ setHeat=function(l){const r=oldHeat(l);if(l>=4)effect('frame');return r};
+ const oldFx=fx08;
+ fx08=function(style,...args){const k=/gate|rushintro|next/i.test(style)?'gate':/reviv|upgrade/i.test(style)?'shoe':null;if(k)effect(k);return oldFx(style,...args)};
+ const oldClean=clean;clean=function(...args){clear();return oldClean(...args)};
+ const obs=new MutationObserver(records=>{
+  for(const r of records){const e=r.target;if(e===lcd&&r.attributeName==='class'&&lcd.classList.contains('win')&&!((r.oldValue||'').split(' ').includes('win')))effect('shoe');}
+ });
+ obs.observe(lcd,{attributes:true,attributeFilter:['class'],attributeOldValue:true});
+ // Legacy pseudo sequence can display its own title; avoid covering it with a second overlay.
+ const oldNext=next08;
+ next08=function(...args){effect('drop');return oldNext(...args)};
+ setInterval(()=>{if(!kind)ambient();if((document.hidden||!enabled.checked)&&kind)clear()},250);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)clear()});
+ sync();ambient();
+ window.DD116Info=()=>({kind,enabled:enabled.checked,trace:trace.slice(),active:mech.classList.contains('on')});
+})();
