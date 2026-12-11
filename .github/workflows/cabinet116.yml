@@ -1,0 +1,84 @@
+name: v1.16 DREAM GATE cabinet candidate
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/cabinet116.yml','patches/cabinet116.js','patches/cabinet116.py','patches/browser-cabinet116.cjs']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: cabinet116-candidate
+  cancel-in-progress: true
+jobs:
+  candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Retrieve exact tested v1.15 base
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/48459618915" --jq '.conclusion' | grep -Fx success
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16362735287/zip" >/tmp/base.zip
+          echo 'd9f1610522e29267c7741849eee0a6e98f34febdb60731c5682b5cc0d8b46ece  /tmp/base.zip' | sha256sum -c -
+          mkdir /tmp/site
+          unzip -q /tmp/base.zip -d /tmp/site
+      - name: Apply cabinet and verify presentation-only changes
+        run: |
+          set -eu
+          node --check patches/cabinet116.js
+          python3 patches/cabinet116.py /tmp/site
+          python3 - <<'PY'
+          import zipfile,re
+          from pathlib import Path
+          p=Path('/tmp/site')
+          with zipfile.ZipFile('/tmp/base.zip') as z:
+              for n in z.namelist():
+                  if not n.endswith('/') and n!='index.html':
+                      assert z.read(n)==(p/n).read_bytes(),n
+              old=z.read('index.html').decode()
+              new=(p/'index.html').read_text()
+              def normalized(s):
+                  s=re.sub(r'function drawBoard\(\)\{.*?\ndrawBoard\(\);','BOARD_DRAW_ONLY',s,flags=re.S)
+                  return s.replace('DREAM GATE 筐体刷新 v1.16','キャラクター選択・新楽曲 v1.15').replace('<script src="cabinet116.js"></script>','')
+              assert normalized(old)==normalized(new)
+          print('PASS exact original scripts, all character/media assets and unchanged core game code')
+          PY
+      - name: Test cabinet and existing gameplay regression
+        env:
+          SITE_URL: http://127.0.0.1:8765/
+        run: |
+          set -eu
+          npm install --no-save --ignore-scripts playwright@1.56.1
+          npx playwright install chromium
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory /tmp/site >/tmp/http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS "$SITE_URL" -o /dev/null
+          node patches/browser-cabinet116.cjs
+          python3 patches/music115-tests.py
+          node patches/browser-select115-music115.cjs
+          node patches/browser114-music115.cjs
+          node patches/browser115.cjs
+          node patches/browser110-music115.cjs
+          node patches/browser111-music115.cjs
+          node patches/browser116-fixed.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cabinet116-qa
+          path: |
+            *.png
+            *results.json
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cabinet116-candidate
+          path: /tmp/site/
+          include-hidden-files: true
