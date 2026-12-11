@@ -43,6 +43,23 @@
  #dg116settings{margin:8px 0;padding:8px;background:#16241d;border:1px solid #867044;border-radius:7px;font-size:12px}
  #dg116settings label{display:block;margin:5px 0}#dg116settings button{font-size:11px;padding:5px 7px;margin:2px}
  @media(max-width:760px){.layout:has(.dg116){grid-template-columns:minmax(0,1fr);gap:10px}.dg116{padding:6px;border-radius:18px}.dg116 .inner{padding:3px}.dg116 .mast{padding:8px 31px}.dg116 .mast .logo{font-size:clamp(17px,5vw,29px)}.dg116 .dg-rail{width:3px;padding:0}.dg116 .dg-rail.left{left:1px}.dg116 .dg-rail.right{right:1px}.dg116 .push{border-width:4px}.dg116 .board .lcd{border-width:2px}}
+ /* On small screens put the LCD above the unchanged physical playfield.
+    This uses the same actual LCD node, not a mirrored or scaled screenshot. */
+ @media(max-width:760px){
+ .wrap:has(.dg116){width:100%;max-width:100%;padding:5px;box-sizing:border-box}
+ .layout:has(.dg116){grid-template-columns:minmax(0,1fr);gap:8px}
+ .layout:has(.dg116)>*{min-width:0;max-width:100%;box-sizing:border-box}
+ .dg116 .board{display:flex;flex-direction:column;aspect-ratio:auto;border-radius:10px;min-width:0;max-width:100%;box-sizing:border-box}
+ .dg116 .board canvas{width:100%;height:auto;aspect-ratio:600/690;display:block;flex:none}
+ .dg116 .board .lcd{position:relative;order:-1;left:auto;top:auto;width:100%;height:auto;aspect-ratio:16/11;min-height:0;box-sizing:border-box;flex:none;border-radius:8px}
+ .dg116 .board .lcdtop{font-size:clamp(9px,3.5cqw,14px)}
+ .dg116 .deck{grid-template-columns:minmax(0,1fr) 92px;min-width:0}
+ .dg116 .deck>*{min-width:0}
+ .layout:has(.dg116) select{max-width:100%;min-width:0}
+ .layout:has(.dg116) .settings{min-width:0;overflow-wrap:anywhere}
+ .layout:has(.dg116) .settings>*{min-width:0;max-width:100%;box-sizing:border-box}
+ #dg116settings{max-width:100%;box-sizing:border-box}
+ }
  @media(prefers-reduced-motion:reduce){.dg116 *, .dg116 *:before,.dg116 *:after{transition:none!important}.dg-mech{display:none!important}}
  .dg116[data-dg-muted] .dg-mech{display:none!important}.dg116[data-dg-muted] .dg-rail i{box-shadow:none!important;opacity:.4!important}
  `;
