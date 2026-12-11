@@ -62,6 +62,12 @@
  .layout:has(.dg116) .panel .spec>*{min-width:0;white-space:normal;overflow-wrap:anywhere}
  .layout:has(.dg116) .panel .heading{flex-wrap:wrap;min-width:0}
  .layout:has(.dg116) .panel button{max-width:100%;white-space:normal}
+ .layout:has(.dg116) .scene-demo,.layout:has(.dg116) .storyBtns14{grid-template-columns:repeat(2,minmax(0,1fr));width:100%;min-width:0;max-width:100%;box-sizing:border-box}
+ .layout:has(.dg116) .scene-demo>*,.layout:has(.dg116) .storyBtns14>*,.layout:has(.dg116) #storyControls14{min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+ .layout:has(.dg116) .panel :is(details,summary,select,input,button,label,small){min-width:0;max-width:100%;box-sizing:border-box}
+ .layout:has(.dg116) .panel .settings{flex-wrap:wrap}
+ @media(max-width:350px){.layout:has(.dg116) .scene-demo,.layout:has(.dg116) .storyBtns14{grid-template-columns:minmax(0,1fr)}}
+
  .layout:has(.dg116) .settings{min-width:0;overflow-wrap:anywhere}
  .layout:has(.dg116) .settings>*{min-width:0;max-width:100%;box-sizing:border-box}
  #dg116settings{max-width:100%;box-sizing:border-box}
