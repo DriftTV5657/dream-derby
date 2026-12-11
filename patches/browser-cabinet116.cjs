@@ -8,8 +8,9 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await p.evaluate(()=>{$('sound').checked=false;$('voice').checked=false;$('music').checked=false;});
    const baseline=await p.evaluate(()=>JSON.stringify({state,fired,paidBalls,queue:queue.length}));
    const dims=await p.evaluate(()=>{const a=$('lcd').getBoundingClientRect(),h=document.querySelector('.lcdholdbar').getBoundingClientRect();return {width:a.width,height:a.height,hold:h.height,overflow:document.documentElement.scrollWidth-innerWidth}});
-   assert(dims.width>=(viewport.width===320?165:viewport.width===390?205:380),JSON.stringify(dims));
-   assert(dims.overflow<=2,JSON.stringify(dims));
+   assert(dims.width>=(viewport.width===320?275:viewport.width===390?345:380),JSON.stringify(dims));
+   assert(dims.overflow<=2,JSON.stringify({viewport,dims,overflowing:await p.evaluate(()=>[...document.querySelectorAll('body *')].filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.right>innerWidth+2&&getComputedStyle(e).position!=='absolute'}).slice(0,12).map(e=>[e.tagName,e.id,String(e.className),Math.round(e.getBoundingClientRect().right)]))}));
+   if(viewport.width<=390)assert(await p.evaluate(()=>$('lcd').getBoundingClientRect().bottom<=$('playfield').getBoundingClientRect().top+1),'LCD must be above board');
    assert(await p.evaluate(()=>!document.querySelector('.dg-mech').classList.contains('on')));
    await p.screenshot({path:'dream-gate-'+viewport.width+'.png',fullPage:true});
    for(const k of ['drop','gate','shoe','frame']){
