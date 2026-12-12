@@ -45,6 +45,33 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    results.push({viewport,dims,previews:8,gameUnchanged:true,errors});
    await p.close();
   }
+  // Audio scheduling and cancellation, independent of the muted visual tests.
+  const audioPage=await browser.newPage({viewport:{width:1440,height:900}});
+  const audioErrors=[];audioPage.on('pageerror',e=>audioErrors.push(String(e)));
+  await audioPage.goto(process.env.SITE_URL,{waitUntil:'load'});
+  await audioPage.waitForFunction(()=>typeof DD116Info==='function');
+  await audioPage.evaluate(()=>{$('sound').checked=true;$('voice').checked=false;$('music').checked=false;});
+  const audio=()=>audioPage.evaluate(()=>DD116Info().audio);
+  const preview=k=>audioPage.locator('button[data-dg="'+k+'"]').click();
+  const setVolume=v=>audioPage.locator('#dg116volume').evaluate((e,v)=>{e.value=String(v);e.dispatchEvent(new Event('input',{bubbles:true}));},v);
+  await setVolume(0);const initial=(await audio()).trace.length;await preview('drop');
+  assert.equal((await audio()).trace.length,initial);assert.equal((await audio()).nodes,0);
+  await audioPage.waitForFunction(()=>DD116Info().kind==='');
+  for(const v of [50,100]){
+   await setVolume(v);assert.equal((await audio()).volume,v);
+   await preview('drop');await audioPage.waitForFunction(()=>DD116Info().audio.state==='running');
+   const snap=await audio();assert(snap.nodes>0);assert(snap.trace.some(e=>e.k==='drop'&&e.label==='impact-sub'&&Math.abs(e.offset-.272)<.001));
+   await audioPage.waitForFunction(()=>DD116Info().kind==='');assert.equal((await audio()).nodes,0);
+  }
+  await preview('sudden');const sudden=(await audio()).trace.filter(e=>e.k==='sudden');assert(sudden.some(e=>e.label==='impact-sub'&&Math.abs(e.offset-.502)<.001));assert(sudden.every(e=>e.offset>=.23));
+  await audioPage.locator('#dg116enabled').uncheck();assert.equal((await audio()).nodes,0);
+  await audioPage.locator('#dg116enabled').check();
+  await preview('shoe');assert((await audio()).trace.some(e=>e.k==='shoe'&&e.label==='metal-lock'&&Math.abs(e.offset-.52)<.001));
+  await audioPage.evaluate(()=>{$('sound').checked=false;$('sound').dispatchEvent(new Event('change',{bubbles:true}));});assert.equal((await audio()).nodes,0);
+  await audioPage.waitForFunction(()=>DD116Info().kind==='');
+  await audioPage.reload();assert.equal((await audio()).volume,100);
+  assert.deepEqual(audioErrors,[]);results.push({audioScheduling:true,volume:[0,50,100],cancellation:true,persistence:true,errors:audioErrors});
+  await audioPage.close();
   const p=await browser.newPage({reducedMotion:'reduce'});await p.goto(process.env.SITE_URL);for(const k of ['drop','gate','shoe','frame','sudden','rainbow','rush','dream']){await p.locator('button[data-dg="'+k+'"]').click();assert.equal(await p.evaluate(()=>DD116Info().kind),'');}await p.close();
   console.log(JSON.stringify(results));fs.writeFileSync('cabinet116-results.json',JSON.stringify(results,null,2));
  }finally{await browser.close()}
