@@ -75,16 +75,37 @@
  @media(prefers-reduced-motion:reduce){.dg116 *, .dg116 *:before,.dg116 *:after{transition:none!important}.dg-mech{display:none!important}}
  .dg116[data-dg-muted] .dg-mech{display:none!important}.dg116[data-dg-muted] .dg-rail i{box-shadow:none!important;opacity:.4!important}
  `;
- document.head.append(css);
- for(const side of ['left','right']){const rail=document.createElement('div');rail.className='dg-rail '+side;rail.setAttribute('aria-hidden','true');rail.innerHTML='<i></i>'.repeat(8);cab.append(rail);}
+ css.textContent+=String.raw`
+.dg-mech.on[data-kind=drop] .dg-drop,.dg-mech.on[data-kind=sudden] .dg-drop,.dg-mech.on[data-kind=rush] .dg-drop,.dg-mech.on[data-kind=dream] .dg-drop{animation:dgFall .85s both;transform:translateY(9%)}
+@keyframes dgFall{0%{transform:translateY(-125%)}32%{transform:translateY(17%)}42%{transform:translateY(4%)}54%,100%{transform:translateY(9%)}}
+.dg-mech.on[data-kind=shoe] .dg-drop{animation:dgShoe .8s both;transform:translateY(9%)}
+@keyframes dgShoe{0%{transform:translateY(9%) rotate(-140deg) scale(.5)}65%{transform:translateY(9%) rotate(8deg) scale(1.15)}100%{transform:translateY(9%) rotate(0) scale(1)}}
+.dg-mech.on[data-kind=shoe] .dg-half-left{animation:dgLeft .65s both}.dg-mech.on[data-kind=shoe] .dg-half-right{animation:dgRight .65s both}
+@keyframes dgLeft{from{transform:translateX(-145px) rotate(-25deg)}to{transform:none}}@keyframes dgRight{from{transform:translateX(145px) rotate(25deg)}to{transform:none}}
+.dg-mech.on[data-kind=sudden]{background:#000;animation:dgReveal .95s both}
+@keyframes dgReveal{0%,22%{background:#000}65%,100%{background:transparent}}
+.dg-mech.on[data-kind=sudden] .dg-drop{animation-delay:.23s}
+.dg116[data-dg-active] .dg-rail i{animation:dgPulse 1s ease-in-out both;animation-delay:calc(var(--dg-i)*55ms)}
+@keyframes dgPulse{0%,100%{opacity:.65}45%{opacity:1;box-shadow:0 0 15px var(--dg-light)}}
+.dg116[data-dg-active=rainbow] .dg-rail i{background:hsl(calc(var(--dg-i)*45deg),85%,65%);box-shadow:0 0 9px hsl(calc(var(--dg-i)*45deg),85%,65%);animation:dgRainbow 1.8s linear both}
+@keyframes dgRainbow{to{filter:hue-rotate(360deg)}}
+.dg116[data-dg-active] .push:not(:disabled){animation:dgPush .65s ease-in-out infinite alternate;outline:2px solid var(--dg-light)}
+@keyframes dgPush{to{box-shadow:0 4px 0 #352711,0 0 18px var(--dg-light),inset 0 0 10px #fff;transform:translateX(1px)}}
+.dg116[data-dg-active=rush] .dg-drop{filter:drop-shadow(0 0 9px #ff5722)}
+.dg116[data-dg-active=dream] .dg-drop{filter:drop-shadow(0 0 13px #fff5cc)}
+@media(prefers-reduced-motion:reduce){.dg116 *{animation:none!important}}
+`;document.head.append(css);
+ for(const side of ['left','right']){const rail=document.createElement('div');rail.className='dg-rail '+side;rail.setAttribute('aria-hidden','true');rail.innerHTML=Array.from({length:8},(_,i)=>'<i style="--dg-i:'+i+'"></i>').join('');cab.append(rail);}
  const mech=document.createElement('div');mech.className='dg-mech';mech.setAttribute('aria-hidden','true');mech.innerHTML='<div class="dg-door left"></div><div class="dg-door right"></div><div class="dg-gateword">DREAM GATE</div><div class="dg-drop"><svg viewBox="0 0 340 130" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="dg116gold" x2="0.15" y2="1"><stop stop-color="#fff1ba"/><stop offset=".24" stop-color="#b37b24"/><stop offset=".47" stop-color="#ffe9a0"/><stop offset=".72" stop-color="#8b5817"/><stop offset="1" stop-color="#eac16b"/></linearGradient></defs><g class="dg-logo"><path d="M18 35 66 12H274L322 35 310 95 170 121 30 95Z" fill="#10291d" stroke="url(#dg116gold)" stroke-width="9"/><path d="m133 20-8-17 26 12 19-15 19 15 26-12-8 17z" fill="url(#dg116gold)" stroke="#f9deb0"/><text x="170" y="68" text-anchor="middle" font-family="Georgia,serif" font-size="34" font-weight="bold" fill="#fff1bd" stroke="#704510" stroke-width=".7">DREAM</text><text x="170" y="96" text-anchor="middle" font-family="Georgia,serif" font-size="29" font-weight="bold" fill="url(#dg116gold)">DERBY</text></g><g class="dg-shoe"><path d="M112 9 140 27Q100 95 170 102Q240 95 200 27L228 9Q285 112 170 126Q55 112 112 9Z" fill="url(#dg116gold)" stroke="#fff0b4" stroke-width="4"/><g fill="#241a12" stroke="#f1d69b"><circle cx="119" cy="44" r="5"/><circle cx="117" cy="70" r="5"/><circle cx="136" cy="96" r="5"/><circle cx="204" cy="96" r="5"/><circle cx="223" cy="70" r="5"/><circle cx="221" cy="44" r="5"/></g></g></svg></div>';
- lcd.append(mech);
- const settings=document.createElement('div');settings.id='dg116settings';settings.innerHTML='<b>DREAM GATE　筐体設定</b><label><input type="checkbox" id="dg116enabled" checked> 役物・筐体発光</label><small>画面演出の確認（抽選なし）</small><div><button type="button" data-dg="drop">ロゴ落下</button><button type="button" data-dg="gate">ゲート開閉</button><button type="button" data-dg="shoe">黄金蹄鉄</button><button type="button" data-dg="frame">枠発光</button></div>';
+ const shoe=mech.querySelector('.dg-shoe'),svg=mech.querySelector('svg'),ns='http://www.w3.org/2000/svg';
+for(const [side,x] of [['left',0],['right',170]]){const clip=document.createElementNS(ns,'clipPath');clip.id='dg116clip-'+side;const rect=document.createElementNS(ns,'rect');rect.setAttribute('x',x);rect.setAttribute('width',170);rect.setAttribute('height',130);clip.append(rect);svg.querySelector('defs').append(clip);const g=document.createElementNS(ns,'g');g.setAttribute('class','dg-half-'+side);const inner=document.createElementNS(ns,'g');inner.setAttribute('clip-path','url(#'+clip.id+')');for(const child of Array.from(shoe.children))inner.append(child.cloneNode(true));g.append(inner);shoe.parentNode.insertBefore(g,shoe);g.classList.add('dg-shoe');}shoe.remove();
+lcd.append(mech);
+ const settings=document.createElement('div');settings.id='dg116settings';settings.innerHTML='<b>DREAM GATE　筐体設定</b><label><input type="checkbox" id="dg116enabled" checked> 役物・筐体発光</label><small>画面演出の確認（抽選なし）</small><div><button type="button" data-dg="drop">ロゴ落下</button><button type="button" data-dg="gate">ゲート開閉</button><button type="button" data-dg="shoe">黄金蹄鉄</button><button type="button" data-dg="frame">枠発光</button><button type="button" data-dg="sudden">突発演出</button><button type="button" data-dg="rainbow">虹色</button><button type="button" data-dg="rush">通常RUSH</button><button type="button" data-dg="dream">ドリームRUSH</button></div>';
  $('dd111Preview').after(settings);
  const enabled=$('dg116enabled'),reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
  try{enabled.checked=localStorage.getItem('dg116-enabled')!=='off';}catch{}
  let timer=null,trace=[],serial=0,kind='',lastAt=0;
- const color={drop:'#d2b96a',gate:'#87b9a4',shoe:'#e8c96f',frame:'#e9d8a5'};
+ const color={drop:'#d2b96a',gate:'#87b9a4',shoe:'#e8c96f',frame:'#e9d8a5',sudden:'#ffc454',rainbow:'#c9b3ff',rush:'#ff7847',dream:'#fff2cc'};
  const ambient=()=>{let c=({normal:'#65b68e',rush:'#c6a66a',upper:'#b4a2db',time:'#76a9d4'})[state.mode]||'#65b68e';if(state.mode==='normal'&&Number(stageId)===4)c='#809fcd';cab.style.setProperty('--dg-light',c)};
  function clear(){clearTimeout(timer);timer=null;mech.classList.remove('on');delete mech.dataset.kind;delete cab.dataset.dgActive;kind='';ambient();}
  function sync(){cab.toggleAttribute('data-dg-muted',!enabled.checked||reduced());if(!enabled.checked||reduced())clear();}
@@ -95,10 +116,10 @@
   if(!preview&&performance.now()-lastAt<500)return false;
   clear();lastAt=performance.now();kind=k;const id=++serial;
   cab.dataset.dgActive=k;cab.style.setProperty('--dg-light',color[k]);
-  mech.dataset.kind=k;if(k!=='frame'){void mech.offsetWidth;mech.classList.add('on');}
+  mech.dataset.kind=k;if(k!=='frame'&&k!=='rainbow'){void mech.offsetWidth;mech.classList.add('on');}
   trace.push({k,preview});if(trace.length>120)trace.shift();
-  if(k!=='frame'&&$('sound').checked)try{sound(k==='gate'?[150,210]:[110,165,330]);}catch{}
-  timer=setTimeout(()=>{if(id!==serial)return;mech.classList.remove('on');timer=setTimeout(clear,300);},k==='frame'?650:450);
+  if(k!=='frame'&&$('sound').checked)try{sound(k==='gate'?[85,120,210]:k==='shoe'?[120,180,330,660]:k==='rainbow'?[330,440,550,660]:[55,83,110,165]);}catch{}
+  timer=setTimeout(()=>{if(id!==serial)return;mech.classList.remove('on');timer=setTimeout(clear,300);},k==='rainbow'?1850:k==='frame'?1000:k==='sudden'?1250:1050);
   return true;
  }
  settings.querySelectorAll('button[data-dg]').forEach(b=>b.onclick=()=>{if(!busy&&!bonus&&!demoActive)effect(b.dataset.dg,true)});
@@ -106,7 +127,7 @@
  const oldHeat=setHeat;
  setHeat=function(l){const r=oldHeat(l);if(l>=4)effect('frame');return r};
  const oldFx=fx08;
- fx08=function(style,...args){const k=/gate|rushintro|next/i.test(style)?'gate':/reviv|upgrade/i.test(style)?'shoe':null;if(k)effect(k);return oldFx(style,...args)};
+ fx08=function(style,...args){const k=/dreamrush|upperintro/i.test(style)?'dream':/rushintro/i.test(style)?'rush':/sudden/i.test(style)?'sudden':/rainbow|premium/i.test(style)?'rainbow':/gate|next/i.test(style)?'gate':/reviv|upgrade/i.test(style)?'shoe':null;if(k)effect(k);return oldFx(style,...args)};
  const oldClean=clean;clean=function(...args){clear();return oldClean(...args)};
  const obs=new MutationObserver(records=>{
   for(const r of records){const e=r.target;if(e===lcd&&r.attributeName==='class'&&lcd.classList.contains('win')&&!((r.oldValue||'').split(' ').includes('win')))effect('shoe');}
