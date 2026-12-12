@@ -107,7 +107,44 @@ lcd.append(mech);
  let timer=null,trace=[],serial=0,kind='',lastAt=0;
  const color={drop:'#d2b96a',gate:'#87b9a4',shoe:'#e8c96f',frame:'#e9d8a5',sudden:'#ffc454',rainbow:'#c9b3ff',rush:'#ff7847',dream:'#fff2cc'};
  const ambient=()=>{let c=({normal:'#65b68e',rush:'#c6a66a',upper:'#b4a2db',time:'#76a9d4'})[state.mode]||'#65b68e';if(state.mode==='normal'&&Number(stageId)===4)c='#809fcd';cab.style.setProperty('--dg-light',c)};
- function clear(){clearTimeout(timer);timer=null;mech.classList.remove('on');delete mech.dataset.kind;delete cab.dataset.dgActive;kind='';ambient();}
+ // Original synthesized cabinet foley, isolated from game RNG and music.
+ let mechAudio=null,mechBus=null,noiseBuffer=null,audioTrace=[],audioNodes=[];
+ const mechVolume=document.createElement('label');
+ mechVolume.innerHTML='役物音量 <input id="dg116volume" type="range" min="0" max="100" value="45"> <output>45%</output>';
+ settings.append(mechVolume);
+ const volume=mechVolume.querySelector('input'),volumeLabel=mechVolume.querySelector('output');
+ try{const v=localStorage.getItem('dg116-volume');if(v!==null&&Number.isFinite(+v))volume.value=String(Math.max(0,Math.min(100,+v)));}catch{}
+ function updateVolume(){volumeLabel.value=volume.value+'%';if(mechBus&&mechAudio)mechBus.gain.setTargetAtTime(Number(volume.value)/100*.32,mechAudio.currentTime,.025);}
+ volume.addEventListener('input',()=>{updateVolume();try{localStorage.setItem('dg116-volume',volume.value)}catch{}});
+ updateVolume();
+ function stopFoley(){for(const n of audioNodes){try{n.stop()}catch{}try{n.disconnect()}catch{}}audioNodes=[];}
+ function unlockFoley(){if(!$('sound').checked||!enabled.checked||reduced())return;try{
+  if(!mechAudio){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;mechAudio=new AC();mechBus=mechAudio.createGain();const limiter=mechAudio.createDynamicsCompressor();limiter.threshold.value=-16;limiter.ratio.value=8;limiter.attack.value=.003;limiter.release.value=.12;mechBus.connect(limiter);limiter.connect(mechAudio.destination);updateVolume();
+   noiseBuffer=mechAudio.createBuffer(1,Math.ceil(mechAudio.sampleRate*1.2),mechAudio.sampleRate);const data=noiseBuffer.getChannelData(0);let seed=3917;for(let i=0;i<data.length;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;data[i]=seed/2147483648-1;}}
+  if(mechAudio.state==='suspended')mechAudio.resume().catch(()=>{});
+ }catch{}}
+ document.addEventListener('pointerdown',unlockFoley,{passive:true});document.addEventListener('keydown',unlockFoley);
+ $('sound').addEventListener('change',()=>{if(!$('sound').checked)stopFoley();else unlockFoley()});
+ function foley(k){if(!$('sound').checked||!enabled.checked||reduced()||!mechAudio||!mechBus||Number(volume.value)===0)return false;
+  const ac=mechAudio,t=ac.currentTime+.015;
+  function layer(label,offset,dur,amp,from,to,type='triangle',noise=false,q=.8){
+   const start=t+offset,end=start+dur,g=ac.createGain(),src=noise?ac.createBufferSource():ac.createOscillator(),filter=ac.createBiquadFilter();
+   if(noise){src.buffer=noiseBuffer;filter.type='bandpass';filter.Q.value=q;filter.frequency.setValueAtTime(from,start);filter.frequency.exponentialRampToValueAtTime(to,end);}
+   else{src.type=type;src.frequency.setValueAtTime(from,start);src.frequency.exponentialRampToValueAtTime(to,end);filter.type='lowpass';filter.frequency.value=2400;}
+   g.gain.setValueAtTime(.0001,start);g.gain.exponentialRampToValueAtTime(amp,start+Math.min(.012,dur/4));g.gain.exponentialRampToValueAtTime(.0001,end);
+   src.connect(filter);filter.connect(g);g.connect(mechBus);audioNodes.push(src);src.onended=()=>{audioNodes=audioNodes.filter(n=>n!==src);src.disconnect();filter.disconnect();g.disconnect();};
+   src.start(start);src.stop(end+.01);audioTrace.push({k,label,offset,dur});if(audioTrace.length>160)audioTrace.shift();
+  }
+  function motor(o,d){layer('motor',o,d,.16,95,185,'sawtooth');layer('gear',o,d,.23,1450,620,'triangle',true,3);layer('drive',o,d,.12,210,110,'square');}
+  function lock(o){layer('metal-lock',o,.12,.35,2300,950,'triangle',true,2);layer('metal-ring',o,.24,.13,780,550,'triangle');}
+  function impact(o){layer('impact-sub',o,.32,.55,94,37,'sine');layer('impact-body',o,.20,.28,180,65,'triangle');layer('steel-impact',o,.18,.40,1900,310,'triangle',true,.9);lock(o+.045);}
+  if(k==='drop'||k==='sudden'||k==='rush'||k==='dream'){const o=k==='sudden'?.23:0;motor(o,.24);impact(o+.272);motor(o+.94,.24);}
+  else if(k==='shoe'){motor(0,.48);lock(.52);impact(.64);}
+  else if(k==='gate'){motor(0,.23);lock(.28);motor(.94,.24);}
+  else if(k==='rainbow'){for(let i=0;i<4;i++)layer('chime',i*.12,.35,.10,440*Math.pow(2,i/4),440*Math.pow(2,i/4),'sine');}
+  return true;
+ }
+ function clear(){stopFoley();clearTimeout(timer);timer=null;mech.classList.remove('on');delete mech.dataset.kind;delete cab.dataset.dgActive;kind='';ambient();}
  function sync(){cab.toggleAttribute('data-dg-muted',!enabled.checked||reduced());if(!enabled.checked||reduced())clear();}
  enabled.onchange=()=>{try{localStorage.setItem('dg116-enabled',enabled.checked?'on':'off')}catch{}sync()};
  function effect(k,preview=false){
@@ -118,7 +155,7 @@ lcd.append(mech);
   cab.dataset.dgActive=k;cab.style.setProperty('--dg-light',color[k]);
   mech.dataset.kind=k;if(k!=='frame'&&k!=='rainbow'){void mech.offsetWidth;mech.classList.add('on');}
   trace.push({k,preview});if(trace.length>120)trace.shift();
-  if(k!=='frame'&&$('sound').checked)try{sound(k==='gate'?[85,120,210]:k==='shoe'?[120,180,330,660]:k==='rainbow'?[330,440,550,660]:[55,83,110,165]);}catch{}
+  if(k!=='frame'&&$('sound').checked)try{unlockFoley();if(!foley(k)&&Number(volume.value)>0)sound([85,120,210]);}catch{}
   timer=setTimeout(()=>{if(id!==serial)return;mech.classList.remove('on');timer=setTimeout(clear,300);},k==='rainbow'?1850:k==='frame'?1000:k==='sudden'?1250:1050);
   return true;
  }
@@ -139,5 +176,5 @@ lcd.append(mech);
  setInterval(()=>{if(!kind)ambient();if((document.hidden||!enabled.checked)&&kind)clear()},250);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)clear()});
  sync();ambient();
- window.DD116Info=()=>({kind,enabled:enabled.checked,trace:trace.slice(),active:mech.classList.contains('on')});
+ window.DD116Info=()=>({kind,enabled:enabled.checked,trace:trace.slice(),active:mech.classList.contains('on'),audio:{state:mechAudio?.state||'uninitialized',volume:Number(volume.value),nodes:audioNodes.length,trace:audioTrace.slice()}});
 })();
