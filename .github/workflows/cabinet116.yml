@@ -2,13 +2,13 @@ name: v1.16 DREAM GATE cabinet candidate
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, feature/cabinet-mechanical-effects]
     paths: ['.github/workflows/cabinet116.yml','patches/cabinet116.js','patches/cabinet116.py','patches/browser-cabinet116.cjs']
 permissions:
   contents: read
   actions: read
 concurrency:
-  group: cabinet116-candidate
+  group: cabinet116-candidate-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   candidate:
