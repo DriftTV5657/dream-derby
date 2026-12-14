@@ -1,0 +1,40 @@
+name: Stage and RUSH source audit
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/cabinet-mechanical-effects]
+    paths: ['.github/workflows/stage-rush-audit.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Inspect verified original game source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/48459618915" --jq '.conclusion' | grep -Fx success
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16362735287/zip" >/tmp/base.zip
+          echo 'd9f1610522e29267c7741849eee0a6e98f34febdb60731c5682b5cc0d8b46ece  /tmp/base.zip' | sha256sum -c -
+          python3 - <<'PY'
+          import zipfile,re
+          with zipfile.ZipFile('/tmp/base.zip') as z:
+              s=z.read('index.html').decode()
+          for name in ['profileFor10','consume','showRare','advanceStage','draw','entry10','waitPush','waitPush09','dd110Spin','startBonus']:
+              print('===',name,'===')
+              matches=list(re.finditer(r'(?:async\s+)?function\s+'+re.escape(name)+r'\s*\(',s))
+              if not matches: print('No declaration found')
+              for m in matches:
+                  chunk=s[m.start():m.start()+5000]
+                  boundary=re.search(r'(?:async\s+)?function\s+\w+\s*\(',chunk[len(m.group()):])
+                  if boundary: chunk=chunk[:len(m.group())+boundary.start()]
+                  print(chunk[:5000])
+          for pattern in [r'rareIndex\s*=',r'zone\s*=',r'route\s*[:=]\s*[\x27\x22]world',r'modeName\s*=']:
+              print('=== references',pattern,'===')
+              for m in list(re.finditer(pattern,s))[:25]:
+                  print(s[max(0,m.start()-100):m.end()+300].replace('\n',' '))
+          PY
