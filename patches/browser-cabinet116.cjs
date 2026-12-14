@@ -63,6 +63,13 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    const snap=await audio();assert(snap.nodes>0);assert(snap.trace.some(e=>e.k==='drop'&&e.label==='impact-sub'&&Math.abs(e.offset-.272)<.001));
    await audioPage.waitForFunction(()=>DD116Info().kind==='');assert.equal((await audio()).nodes,0);
   }
+  const beforePush=await audioPage.evaluate(()=>({count:DD116Info().push.count,state:JSON.stringify({state,fired,paidBalls,queue:queue.length})}));
+  await audioPage.locator('#dg116pushPreview').click();
+  const push=await audioPage.evaluate(()=>({push:DD116Info().push,trace:DD116Info().audio.trace,animation:getComputedStyle(document.querySelector('.push')).animationName,rail:getComputedStyle(document.querySelector('.dg-rail i')).backgroundColor}));
+  assert.equal(push.push.count,beforePush.count+1);assert(push.push.active);assert.equal(push.animation,'dgPushStrike');assert.equal(push.rail,'rgb(255, 224, 160)');assert(push.trace.some(x=>x.k==='push'&&x.label==='push-clunk'));assert(push.trace.some(x=>x.k==='push'&&x.label==='push-buzz'));
+  await audioPage.screenshot({path:'dream-gate-push.png',fullPage:true});
+  await audioPage.waitForFunction(()=>!DD116Info().push.active&&DD116Info().audio.nodes===0);
+  assert.equal(await audioPage.evaluate(()=>JSON.stringify({state,fired,paidBalls,queue:queue.length})),beforePush.state);
   await preview('sudden');const sudden=(await audio()).trace.filter(e=>e.k==='sudden');assert(sudden.some(e=>e.label==='impact-sub'&&Math.abs(e.offset-.502)<.001));assert(sudden.every(e=>e.offset>=.23));
   await audioPage.locator('#dg116enabled').uncheck();assert.equal((await audio()).nodes,0);
   await audioPage.locator('#dg116enabled').check();
