@@ -45,6 +45,28 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    results.push({viewport,dims,previews:8,gameUnchanged:true,errors});
    await p.close();
   }
+  // Normal-mode scenic detours: deterministic cosmetic entropy only inside an isolated browser.
+  const detour=await browser.newPage({viewport:{width:390,height:844}});const detourErrors=[];detour.on('pageerror',e=>detourErrors.push(String(e)));
+  await detour.goto(process.env.SITE_URL,{waitUntil:'load'});await detour.waitForFunction(()=>typeof DD116Info==='function');
+  const detourRows=await detour.evaluate(()=>{
+   const savedRandom=Math.random,savedEntropy=crypto.getRandomValues.bind(crypto);let values=[];
+   const invariant=()=>JSON.stringify({mode:state.mode,hits:state.hits,balls:state.balls,streak:state.streak,paidBalls,queue:queue.length});
+   Math.random=()=>.5;crypto.getRandomValues=a=>{a[0]=Math.floor((values.shift()??.9)*4294967296);return a;};
+   const rows=[];const baseline=invariant();const advance=()=>{state.spins++;chooseStage(false);if(invariant()!==baseline)throw Error('detour changed lottery state or payout');return DD116Info().wander;};
+   try{
+    for(const [route,index,duration] of [['rush',0,2],['special',1,3],['world',2,5]]){
+     rareLeft=0;stageAge=7;values=[0,(index+.1)/3,(duration-2+.1)/4];
+     let snap=advance();if(snap.route!==route||snap.remaining!==duration-1||$('lcd').dataset.dgWander!==route)throw Error('detour entry '+JSON.stringify(snap));
+     chooseStage(false);if(DD116Info().wander.remaining!==duration-1)throw Error('same spin consumed duration twice');
+     for(let n=1;n<duration;n++){snap=advance();if(snap.route!==route||snap.remaining!==duration-1-n)throw Error('incorrect detour duration');}
+     snap=advance();if(snap.route||lcd.dataset.dgWander)throw Error('detour did not expire');
+     rows.push({route,duration,normalStateUnchanged:true});
+    }
+    stageAge=7;values=[0,.1,.9];advance();rareLeft=1;rareIndex=0;const snap=advance();if(snap.route||$('lcd').dataset.rare!=='rain')throw Error('original rare stage lost priority');
+    return rows;
+   }finally{Math.random=savedRandom;crypto.getRandomValues=savedEntropy;}
+  });
+  assert.equal(detourRows.length,3);assert.deepEqual(detourErrors,[]);results.push({detourRows,existingRarePriority:true});await detour.close();
   // Interaction preview: tap, hold, final PUSH, unattended progress and state preservation.
   const reach=await browser.newPage({viewport:{width:390,height:844},hasTouch:true});
   const reachErrors=[];reach.on('pageerror',e=>reachErrors.push(String(e)));
