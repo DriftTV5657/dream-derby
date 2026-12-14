@@ -50,7 +50,7 @@ const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('nod
   await p.locator('#leftPower').click();
   const cases=[[false,6,1],[false,6,2],[false,6,3],[true,6,4],...Array.from({length:9},(_,i)=>[false,i+1,100+i]),...Array.from({length:8},(_,i)=>[true,[1,2,3,4,5,7,8,9][i],200+i])];
   for(const [hit,n,seed] of cases){
-   const before=await p.evaluate(()=>({hits:state.hits,spins:state.spins,paid:paidBalls,attacker:attackerHits}));
+   const before=await p.evaluate(()=>({hits:state.hits,spins:state.spins,paid:paidBalls,attacker:attackerHits,cabinetEvents:DD116Info().gameTrace.length}));
    await p.evaluate(([hit,n,seed])=>__kingTest(hit,n,seed),[hit,n,seed]);
    try{
     if(hit){await p.waitForFunction(()=>!!bonus,{},{timeout:90000});assert(await p.evaluate(()=>__finishKingBonus()));}
@@ -58,6 +58,9 @@ const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('nod
     const snap=await p.evaluate(()=>({spins:state.spins,hits:state.hits,mode:state.mode,trace:__stallTrace.slice(-16)}));
     assert.equal(snap.spins,before.spins+1);assert.equal(snap.hits,before.hits+(hit?1:0));
     assert.equal(snap.mode,hit?([3,7,9].includes(n)?'upper':'rush'):'normal');
+    if(hit){await p.waitForFunction(({hits,mode})=>DD116Info().gameTrace.some(e=>e.event==='hit'&&e.hits===hits)&&DD116Info().gameTrace.some(e=>e.event==='rush-entry'&&e.hits===hits&&e.mode===mode),{hits:snap.hits,mode:snap.mode},{timeout:5000});}
+    else{assert(!(await p.evaluate(h=>DD116Info().gameTrace.some(e=>e.event==='hit'&&e.hits>h),before.hits)));}
+
     const after=await p.evaluate(()=>({paid:paidBalls,attacker:attackerHits}));
     assert.equal(after.paid-before.paid,hit?1000:0);assert.equal(after.attacker-before.attacker,hit?100:0);
     assert.deepEqual(errors,[]);
