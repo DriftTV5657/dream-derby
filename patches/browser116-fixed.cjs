@@ -36,22 +36,22 @@ const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('nod
    race=wrap('race',race);stepCuts=wrap('stepCuts',stepCuts);windows08=wrap('windows08',windows08);
    pseudo08=wrap('pseudo08',pseudo08);shot10=wrap('shot10',shot10);
    transition10=wrap('transition10',transition10);startBonus=wrap('startBonus',startBonus);entry10=wrap('entry10',entry10);
-   window.__kingTest=(hit,n,seed)=>{
+   window.__kingTest=(hit,n,seed,rare=-1,sudden=false)=>{
      // Only cosmetic randomness is deterministic in this isolated browser.
      let x=seed>>>0;Math.random=()=>{x=(Math.imul(x,1664525)+1013904223)>>>0;return x/4294967296;};
-     const h=makeHold(),d=draw('normal',[hit?0:.9999,(n-.5)/9,.5,.9]);
+     const h=makeHold(),d=draw('normal',[hit?0:.9999,(n-.5)/9,sudden?0:.5,.9]);
      h.results.normal={...d,reach:true};h.kinds.normal='normal';h.shapes.normal='shoe';h.revealed=true;
-     state.mode='normal';queue.push(h);paused=false;consume();
+     state.mode='normal';if(rare>=0){rareLeft=1;rareIndex=rare;}queue.push(h);paused=false;consume();
    };
    window.__finishKingBonus=()=>{let guard=180;devMode=true;$('power').value='88';while(bonus&&guard--){launch();for(let j=0;j<1800&&(physical.length||bonus?.cool>0);j++)step(1/120);}return !bonus;};
    return {custom:$('custom09').value,voice:$('voice').checked,music:$('music').checked,options:[...$('custom09').options].map(x=>[x.value,x.text]),motion:$('motion09').checked};
   });
   console.log('CONFIG',JSON.stringify({viewport,config}));
   await p.locator('#leftPower').click();
-  const cases=[[false,6,1],[false,6,2],[false,6,3],[true,6,4],...Array.from({length:9},(_,i)=>[false,i+1,100+i]),...Array.from({length:8},(_,i)=>[true,[1,2,3,4,5,7,8,9][i],200+i])];
-  for(const [hit,n,seed] of cases){
-   const before=await p.evaluate(()=>({hits:state.hits,spins:state.spins,paid:paidBalls,attacker:attackerHits,cabinetEvents:DD116Info().gameTrace.length}));
-   await p.evaluate(([hit,n,seed])=>__kingTest(hit,n,seed),[hit,n,seed]);
+  const cases=[[false,6,1],[false,6,2],[false,6,3],[true,6,4],...Array.from({length:9},(_,i)=>[false,i+1,100+i]),...Array.from({length:8},(_,i)=>[true,[1,2,3,4,5,7,8,9][i],200+i]),...Array.from({length:4},(_,i)=>[true,6,300+i,i,false]),[false,6,310,0,false],[true,7,311,-1,true]];
+  for(const [hit,n,seed,rare=-1,sudden=false] of cases){
+   const before=await p.evaluate(()=>({hits:state.hits,spins:state.spins,paid:paidBalls,attacker:attackerHits,cabinetEvents:DD116Info().gameTrace.length,specialCount:DD116Info().special.trace.length}));
+   await p.evaluate(args=>__kingTest(...args),[hit,n,seed,rare,sudden]);
    try{
     if(hit){await p.waitForFunction(()=>!!bonus,{},{timeout:90000});assert(await p.evaluate(()=>__finishKingBonus()));}
     await p.waitForFunction(()=>!busy,{},{timeout:90000});
@@ -61,7 +61,11 @@ const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('nod
     if(hit){await p.waitForFunction(({hits,mode})=>DD116Info().gameTrace.some(e=>e.event==='hit'&&e.hits===hits)&&DD116Info().gameTrace.some(e=>e.event==='rush-entry'&&e.hits===hits&&e.mode===mode),{hits:snap.hits,mode:snap.mode},{timeout:5000});}
     else{assert(!(await p.evaluate(h=>DD116Info().gameTrace.some(e=>e.event==='hit'&&e.hits>h),before.hits)));}
 
-    const after=await p.evaluate(()=>({paid:paidBalls,attacker:attackerHits}));
+    const after=await p.evaluate(()=>({paid:paidBalls,attacker:attackerHits,special:DD116Info().special.trace}));
+    const newSpecial=after.special.slice(before.specialCount);
+    if(rare>=0&&hit){const theme=['rain','sunset','dawn','white'][rare];assert(newSpecial.some(e=>e.theme===theme&&e.title.endsWith(' BONUS')&&!e.preview));assert(newSpecial.some(e=>e.theme===theme&&e.title==='RUSH 突入'&&!e.preview));}
+    if(!hit)assert.equal(newSpecial.length,0);
+    if(sudden)assert(newSpecial.some(e=>e.theme==='sudden'&&e.title==='RUSH 突入'&&!e.preview));
     assert.equal(after.paid-before.paid,hit?1000:0);assert.equal(after.attacker-before.attacker,hit?100:0);
     assert.deepEqual(errors,[]);
     console.log('PASS STANDARD REACH',JSON.stringify({viewport,n,hit,seed,snap}));
@@ -77,5 +81,5 @@ const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('nod
   await p.close();
  }
  }finally{await browser.close();fs.writeFileSync('freeze116-results.json',JSON.stringify(rows,null,2));}
- assert(rows.length===42&&rows.every(x=>x.ok),'standard reach reproduction failed; inspect STALL records');
+ assert(rows.length===54&&rows.every(x=>x.ok),'standard reach reproduction failed; inspect STALL records');
 })().catch(e=>{console.error(e);process.exitCode=1;});
