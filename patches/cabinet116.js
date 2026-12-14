@@ -172,6 +172,24 @@ lcd.append(mech);
   return true;
  }
  settings.querySelectorAll('button[data-dg]').forEach(b=>b.onclick=()=>{if(!busy&&!bonus&&!demoActive)effect(b.dataset.dg,true)});
+ // Isolated interaction preview: fixed time budget and no game-state or RNG writes.
+ const reachPreview=document.createElement('button');reachPreview.type='button';reachPreview.id='dg116reachPreview';reachPreview.textContent='三段階リーチ 動作確認';settings.append(reachPreview);
+ const reachPanel=document.createElement('div');reachPanel.id='dg116reachPanel';reachPanel.hidden=true;reachPanel.setAttribute('role','group');reachPanel.setAttribute('aria-label','参加型リーチのプレビュー');reachPanel.innerHTML='<div class="dg-reach-label" aria-live="polite"></div><progress max="100" value="0"></progress><button type="button" class="dg-reach-input">PUSH</button><button type="button" class="dg-reach-cancel">終了</button><small>演出確認専用・抽選なし</small>';lcd.append(reachPanel);
+ const reachStyle=document.createElement('style');reachStyle.textContent='#dg116reachPanel{position:absolute;inset:8% 4% 23%;z-index:35;box-sizing:border-box;border:2px solid #ddba71;border-radius:8px;background:linear-gradient(135deg,#111b15,#493510);color:#fff3c8;display:grid;align-content:center;justify-items:center;gap:5px;padding:6px;text-align:center}#dg116reachPanel[hidden]{display:none}#dg116reachPanel progress{width:85%;accent-color:#e9b849}#dg116reachPanel button{touch-action:none;max-width:100%;padding:5px 14px}#dg116reachPanel .dg-reach-label{font-weight:bold;font-size:clamp(11px,4cqw,22px)}';document.head.append(reachStyle);
+ const reachInput=reachPanel.querySelector('.dg-reach-input'),reachLabel=reachPanel.querySelector('.dg-reach-label'),reachMeter=reachPanel.querySelector('progress');let reachPhase=-1,reachTimer=null,reachTick=null,reachHeld=false,reachProgress=0,reachTrace=[],reachStarted=0;
+ const reachNames=['連打でゲートを開け！','長押しで蹄鉄を充填！','一撃 PUSH！'];const reachDuration=[2800,2800,2200];
+ function stopReach(){clearTimeout(reachTimer);clearInterval(reachTick);reachTimer=reachTick=null;reachPhase=-1;reachHeld=false;reachPanel.hidden=true;}
+ function reachNext(){clearTimeout(reachTimer);clearInterval(reachTick);reachHeld=false;reachPhase++;reachProgress=0;reachMeter.value=0;
+  if(reachPhase>=3){stopReach();effect('gate',true);return;}
+  reachStarted=performance.now();reachTrace.push(reachPhase);if(reachTrace.length>90)reachTrace.shift();reachLabel.textContent=reachNames[reachPhase];reachInput.textContent=reachPhase===0?'連打 PUSH':reachPhase===1?'長押し PUSH':'一撃 PUSH';
+  reachTimer=setTimeout(reachNext,reachDuration[reachPhase]);reachTick=setInterval(()=>{if(!enabled.checked||document.hidden||busy||bonus||demoActive){stopReach();return;}if(reachPhase===1&&reachHeld)reachProgress=Math.min(100,reachProgress+5);reachMeter.value=reachProgress;},80);
+ }
+ reachPreview.onclick=()=>{if(busy||bonus||demoActive||!enabled.checked||reduced())return;stopReach();reachPanel.hidden=false;reachNext();};
+ reachInput.addEventListener('click',()=>{if(reachPhase===0){reachProgress=Math.min(100,reachProgress+14);reachMeter.value=reachProgress;pushFeedback(true);}else if(reachPhase===2){reachProgress=100;reachMeter.value=100;pushFeedback(true);}});
+ reachInput.addEventListener('pointerdown',e=>{if(reachPhase===1){reachHeld=true;try{reachInput.setPointerCapture(e.pointerId)}catch{}}});
+ for(const event of ['pointerup','pointercancel','lostpointercapture','blur'])reachInput.addEventListener(event,()=>{reachHeld=false});
+ reachInput.addEventListener('keydown',e=>{if(reachPhase===1&&[' ','Enter'].includes(e.key))reachHeld=true;});reachInput.addEventListener('keyup',()=>{reachHeld=false});
+ reachPanel.querySelector('.dg-reach-cancel').onclick=stopReach;enabled.addEventListener('change',()=>{if(!enabled.checked)stopReach()});document.addEventListener('visibilitychange',()=>{if(document.hidden)stopReach()});
  // Only observe already selected presentation states, never roll or modify outcomes.
  const oldHeat=setHeat;
  setHeat=function(l){const r=oldHeat(l);if(l>=4)effect('frame');return r};
@@ -195,5 +213,5 @@ lcd.append(mech);
   previousMode=mode;previousHits=hits;if(gameTrace.length>120)gameTrace.splice(0,gameTrace.length-120);
  },100);
  sync();ambient();
- window.DD116Info=()=>({kind,enabled:enabled.checked,trace:trace.slice(),active:mech.classList.contains('on'),push:{count:pushCount,active:cab.hasAttribute('data-dg-push'),trace:pushTrace.slice()},gameTrace:gameTrace.slice(),audio:{state:mechAudio?.state||'uninitialized',volume:Number(volume.value),nodes:audioNodes.length,trace:audioTrace.slice()}});
+ window.DD116Info=()=>({kind,enabled:enabled.checked,trace:trace.slice(),active:mech.classList.contains('on'),push:{count:pushCount,active:cab.hasAttribute('data-dg-push'),trace:pushTrace.slice()},gameTrace:gameTrace.slice(),reach:{phase:reachPhase,progress:reachProgress,trace:reachTrace.slice()},audio:{state:mechAudio?.state||'uninitialized',volume:Number(volume.value),nodes:audioNodes.length,trace:audioTrace.slice()}});
 })();
