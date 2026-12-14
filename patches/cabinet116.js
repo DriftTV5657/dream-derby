@@ -205,6 +205,33 @@ lcd.append(mech);
  next08=function(...args){effect('drop');return oldNext(...args)};
  setInterval(()=>{if(!kind)ambient();if((document.hidden||!enabled.checked)&&kind)clear()},250);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)clear()});
+ // Bonus-only stage presentations: use the already resolved result, never a second lottery.
+ const rareTitles={rain:['雨の決戦','雨雲を越えて、勝利の光'],sunset:['黄昏の競馬場','黄金の夕映え、栄光のゴール'],dawn:['夜明けの牧場','新しい朝、夢の始まり'],white:['白馬伝説','ミラクル、伝説の勝利']};
+ const specialOverlay=document.createElement('div');specialOverlay.className='dg-special-entry';specialOverlay.hidden=true;specialOverlay.setAttribute('aria-hidden','true');specialOverlay.innerHTML='<strong></strong><span></span>';lcd.append(specialOverlay);
+ const specialCss=document.createElement('style');specialCss.textContent='.dg-special-entry{position:absolute;inset:0 0 var(--hold09,20%);z-index:34;display:grid;align-content:center;justify-items:center;gap:8px;text-align:center;padding:8px;pointer-events:none;background:radial-gradient(ellipse,#68502bc9,#080d12ed);color:#fff0bc;text-shadow:0 2px 4px #000;animation:dgEntry .65s both}.dg-special-entry[hidden]{display:none}.dg-special-entry strong{font-size:clamp(15px,6cqw,34px)}.dg-special-entry span{font-size:clamp(10px,3cqw,18px)}.dg-special-entry[data-theme=rain]{background:linear-gradient(125deg,#123148eb,#536b7cce,#e8d59ec9)}.dg-special-entry[data-theme=sunset]{background:radial-gradient(ellipse,#b27336d9,#3c1c20f2)}.dg-special-entry[data-theme=dawn]{background:radial-gradient(ellipse at 50% 85%,#e9ce9bde,#304c69f0)}.dg-special-entry[data-theme=white]{background:radial-gradient(ellipse,#7e91a8e8,#1a263af2)}.dg-special-entry[data-theme=sudden]{background:radial-gradient(ellipse,#644719e0,#050505f5)}.dg-special-entry[data-theme=world]{background:radial-gradient(ellipse,#355579ea,#060c1bf5)}@keyframes dgEntry{from{opacity:0}to{opacity:1}}';document.head.append(specialCss);
+ let specialTrace=[],pendingEntry=null;
+ function rememberSpecial(event){specialTrace.push(event);if(specialTrace.length>120)specialTrace.shift();}
+ async function specialCard(theme,title,sub,fx,preview=false){if(!enabled.checked||reduced()||document.hidden)return;specialOverlay.dataset.theme=theme;specialOverlay.querySelector('strong').textContent=title;specialOverlay.querySelector('span').textContent=sub;specialOverlay.hidden=false;effect(fx,preview);rememberSpecial({theme,title,preview});try{await sleep(1300)}finally{specialOverlay.hidden=true;}}
+ const baseBonus=startBonus;
+ startBonus=async function(total,d,...rest){
+  pendingEntry=null;
+  if(!demoActive&&roundOrigin10==='normal'&&d&&['rush','upper'].includes(d.next)){
+   const rare=lcd.dataset.rare;
+   if(Object.hasOwn(rareTitles,rare)){const [title,sub]=rareTitles[rare];await specialCard(rare,title+' BONUS',sub,'shoe');pendingEntry={theme:rare,next:d.next};}
+   if(d.sudden)pendingEntry={theme:'sudden',next:d.next};
+  }
+  return baseBonus.call(this,total,d,...rest);
+ };
+ const baseEntry=entry10;
+ entry10=async function(n,next,old,...rest){
+  const p=pendingEntry;pendingEntry=null;
+  if(!demoActive&&old==='normal'&&p?.next===next){await specialCard(p.theme==='sudden'?'sudden':p.theme,'RUSH 突入',next==='upper'?'ドリームRUSHへ':'通常RUSHへ',next==='upper'?'dream':'sudden');}
+  if(!demoActive&&old==='rush'&&next==='upper'&&route10(next)==='world')await specialCard('world','WORLD DREAM RUSH','世界への挑戦','dream');
+  return baseEntry.call(this,n,next,old,...rest);
+ };
+ const specialPreview=document.createElement('div');
+ for(const theme of [...Object.keys(rareTitles),'sudden','world']){const b=document.createElement('button');b.type='button';b.dataset.dgSpecial=theme;b.textContent=rareTitles[theme]?.[0]|| (theme==='world'?'WORLD 昇格':'突発RUSH');b.onclick=()=>{if(!busy&&!bonus&&!demoActive&&specialOverlay.hidden){const [title,sub]=rareTitles[theme]|| (theme==='world'?['WORLD DREAM RUSH','世界への挑戦']:['RUSH 突入','突然のゲート開放']);specialCard(theme,title,sub,theme==='world'?'dream':theme==='sudden'?'sudden':'shoe',true)}};specialPreview.append(b);}settings.append(specialPreview);
+ enabled.addEventListener('change',()=>{if(!enabled.checked)specialOverlay.hidden=true});document.addEventListener('visibilitychange',()=>{if(document.hidden)specialOverlay.hidden=true});
  // Observe completed game transitions independently of legacy cosmetic style names.
  let previousMode=state.mode,previousHits=Number(state.hits)||0,gameTrace=[];
  setInterval(()=>{const mode=state.mode,hits=Number(state.hits)||0;
@@ -213,5 +240,5 @@ lcd.append(mech);
   previousMode=mode;previousHits=hits;if(gameTrace.length>120)gameTrace.splice(0,gameTrace.length-120);
  },100);
  sync();ambient();
- window.DD116Info=()=>({kind,enabled:enabled.checked,trace:trace.slice(),active:mech.classList.contains('on'),push:{count:pushCount,active:cab.hasAttribute('data-dg-push'),trace:pushTrace.slice()},gameTrace:gameTrace.slice(),reach:{phase:reachPhase,progress:reachProgress,trace:reachTrace.slice()},audio:{state:mechAudio?.state||'uninitialized',volume:Number(volume.value),nodes:audioNodes.length,trace:audioTrace.slice()}});
+ window.DD116Info=()=>({kind,enabled:enabled.checked,trace:trace.slice(),active:mech.classList.contains('on'),push:{count:pushCount,active:cab.hasAttribute('data-dg-push'),trace:pushTrace.slice()},gameTrace:gameTrace.slice(),special:{active:!specialOverlay.hidden,trace:specialTrace.slice()},reach:{phase:reachPhase,progress:reachProgress,trace:reachTrace.slice()},audio:{state:mechAudio?.state||'uninitialized',volume:Number(volume.value),nodes:audioNodes.length,trace:audioTrace.slice()}});
 })();
