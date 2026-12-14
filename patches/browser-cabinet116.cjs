@@ -45,6 +45,23 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    results.push({viewport,dims,previews:8,gameUnchanged:true,errors});
    await p.close();
   }
+  // Interaction preview: tap, hold, final PUSH, unattended progress and state preservation.
+  const reach=await browser.newPage({viewport:{width:390,height:844},hasTouch:true});
+  const reachErrors=[];reach.on('pageerror',e=>reachErrors.push(String(e)));
+  await reach.goto(process.env.SITE_URL,{waitUntil:'load'});await reach.waitForFunction(()=>typeof DD116Info==='function');
+  await reach.evaluate(()=>{$('sound').checked=false;$('voice').checked=false;$('music').checked=false;});
+  const reachBefore=await reach.evaluate(()=>JSON.stringify({state,fired,paidBalls,queue:queue.length}));
+  const trigger=reach.locator('#dg116reachPreview'),input=reach.locator('#dg116reachPanel .dg-reach-input');
+  await trigger.click();await reach.waitForFunction(()=>DD116Info().reach.phase===0);
+  await input.click();await input.click();assert((await reach.evaluate(()=>DD116Info().reach.progress))>=28);
+  await reach.waitForFunction(()=>DD116Info().reach.phase===1);await input.dispatchEvent('pointerdown',{pointerId:1});await reach.waitForTimeout(450);assert((await reach.evaluate(()=>DD116Info().reach.progress))>=10);await input.dispatchEvent('pointerup',{pointerId:1});
+  await reach.waitForFunction(()=>DD116Info().reach.phase===2);await input.click();assert.equal(await reach.evaluate(()=>DD116Info().reach.progress),100);
+  await reach.waitForFunction(()=>DD116Info().reach.phase===-1);await reach.waitForFunction(()=>DD116Info().kind==='');
+  await trigger.click();await reach.waitForFunction(()=>DD116Info().reach.phase===-1,null,{timeout:12000});await reach.waitForFunction(()=>DD116Info().kind==='');
+  assert.deepEqual(await reach.evaluate(()=>DD116Info().reach.trace.slice(-6)),[0,1,2,0,1,2]);
+  assert.equal(await reach.evaluate(()=>JSON.stringify({state,fired,paidBalls,queue:queue.length})),reachBefore);
+  await trigger.click();await reach.locator('#dg116reachPanel .dg-reach-cancel').click();assert.equal(await reach.evaluate(()=>DD116Info().reach.phase),-1);
+  assert.deepEqual(reachErrors,[]);results.push({reachPreview:true,tap:true,hold:true,single:true,unattended:true,gameUnchanged:true});await reach.close();
   // Audio scheduling and cancellation, independent of the muted visual tests.
   const audioPage=await browser.newPage({viewport:{width:1440,height:900}});
   const audioErrors=[];audioPage.on('pageerror',e=>audioErrors.push(String(e)));
