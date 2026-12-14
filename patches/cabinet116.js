@@ -94,6 +94,11 @@
 .dg116[data-dg-active=rush] .dg-drop{filter:drop-shadow(0 0 9px #ff5722)}
 .dg116[data-dg-active=dream] .dg-drop{filter:drop-shadow(0 0 13px #fff5cc)}
 @media(prefers-reduced-motion:reduce){.dg116 *{animation:none!important}}
+
+.dg116[data-dg-push] .push{animation:dgPushStrike .42s ease-out both;outline:2px solid #ffdf9a;box-shadow:0 0 16px #ffcf68,inset 0 0 10px #fff}
+.dg116[data-dg-push] .dg-rail i{background:#ffe0a0;box-shadow:0 0 10px #ffe0a0;opacity:1}
+@keyframes dgPushStrike{0%{transform:translateY(3px)}15%{transform:translate(-2px,1px)}30%{transform:translate(2px,0)}45%{transform:translate(-1px,0)}65%,100%{transform:none}}
+@media(prefers-reduced-motion:reduce){.dg116[data-dg-push] .push{animation:none!important}}
 `;document.head.append(css);
  for(const side of ['left','right']){const rail=document.createElement('div');rail.className='dg-rail '+side;rail.setAttribute('aria-hidden','true');rail.innerHTML=Array.from({length:8},(_,i)=>'<i style="--dg-i:'+i+'"></i>').join('');cab.append(rail);}
  const mech=document.createElement('div');mech.className='dg-mech';mech.setAttribute('aria-hidden','true');mech.innerHTML='<div class="dg-door left"></div><div class="dg-door right"></div><div class="dg-gateword">DREAM GATE</div><div class="dg-drop"><svg viewBox="0 0 340 130" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="dg116gold" x2="0.15" y2="1"><stop stop-color="#fff1ba"/><stop offset=".24" stop-color="#b37b24"/><stop offset=".47" stop-color="#ffe9a0"/><stop offset=".72" stop-color="#8b5817"/><stop offset="1" stop-color="#eac16b"/></linearGradient></defs><g class="dg-logo"><path d="M18 35 66 12H274L322 35 310 95 170 121 30 95Z" fill="#10291d" stroke="url(#dg116gold)" stroke-width="9"/><path d="m133 20-8-17 26 12 19-15 19 15 26-12-8 17z" fill="url(#dg116gold)" stroke="#f9deb0"/><text x="170" y="68" text-anchor="middle" font-family="Georgia,serif" font-size="34" font-weight="bold" fill="#fff1bd" stroke="#704510" stroke-width=".7">DREAM</text><text x="170" y="96" text-anchor="middle" font-family="Georgia,serif" font-size="29" font-weight="bold" fill="url(#dg116gold)">DERBY</text></g><g class="dg-shoe"><path d="M112 9 140 27Q100 95 170 102Q240 95 200 27L228 9Q285 112 170 126Q55 112 112 9Z" fill="url(#dg116gold)" stroke="#fff0b4" stroke-width="4"/><g fill="#241a12" stroke="#f1d69b"><circle cx="119" cy="44" r="5"/><circle cx="117" cy="70" r="5"/><circle cx="136" cy="96" r="5"/><circle cx="204" cy="96" r="5"/><circle cx="223" cy="70" r="5"/><circle cx="221" cy="44" r="5"/></g></g></svg></div>';
@@ -141,10 +146,17 @@ lcd.append(mech);
   if(k==='drop'||k==='sudden'||k==='rush'||k==='dream'){const o=k==='sudden'?.23:0;motor(o,.24);impact(o+.272);motor(o+.94,.24);}
   else if(k==='shoe'){motor(0,.48);lock(.52);impact(.64);}
   else if(k==='gate'){motor(0,.23);lock(.28);motor(.94,.24);}
+  else if(k==='push'){layer('push-clunk',0,.13,.32,165,65,'triangle');layer('push-metal',0,.09,.24,1700,420,'triangle',true,1.4);layer('push-buzz',.035,.20,.12,82,68,'square');lock(.21);}
   else if(k==='rainbow'){for(let i=0;i<4;i++)layer('chime',i*.12,.35,.10,440*Math.pow(2,i/4),440*Math.pow(2,i/4),'sine');}
   return true;
  }
- function clear(){stopFoley();clearTimeout(timer);timer=null;mech.classList.remove('on');delete mech.dataset.kind;delete cab.dataset.dgActive;kind='';ambient();}
+ let pushTimer=null,pushCount=0,pushTrace=[],lastPush=0;
+ function clearPush(){clearTimeout(pushTimer);pushTimer=null;delete cab.dataset.dgPush;}
+ function pushFeedback(preview=false){if(!enabled.checked||reduced()||document.hidden)return false;const now=performance.now();if(now-lastPush<180)return false;lastPush=now;clearPush();void cab.offsetWidth;cab.dataset.dgPush='on';pushCount++;pushTrace.push({preview,mode:state.mode});if(pushTrace.length>120)pushTrace.shift();pushTimer=setTimeout(clearPush,450);try{unlockFoley();foley('push')}catch{}return true;}
+ // Capture only an accepted, enabled control click; never intercept or resolve the game input.
+ cab.addEventListener('click',e=>{const b=e.target.closest?.('.push');if(b&&!b.disabled&&b.getAttribute('aria-disabled')!=='true'&&e.isTrusted)pushFeedback();},true);
+ const pushPreview=document.createElement('button');pushPreview.type='button';pushPreview.id='dg116pushPreview';pushPreview.textContent='PUSH 動作確認';pushPreview.onclick=()=>{if(!busy&&!bonus&&!demoActive)pushFeedback(true)};settings.append(pushPreview);
+ function clear(){clearPush();stopFoley();clearTimeout(timer);timer=null;mech.classList.remove('on');delete mech.dataset.kind;delete cab.dataset.dgActive;kind='';ambient();}
  function sync(){cab.toggleAttribute('data-dg-muted',!enabled.checked||reduced());if(!enabled.checked||reduced())clear();}
  enabled.onchange=()=>{try{localStorage.setItem('dg116-enabled',enabled.checked?'on':'off')}catch{}sync()};
  function effect(k,preview=false){
@@ -175,6 +187,13 @@ lcd.append(mech);
  next08=function(...args){effect('drop');return oldNext(...args)};
  setInterval(()=>{if(!kind)ambient();if((document.hidden||!enabled.checked)&&kind)clear()},250);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)clear()});
+ // Observe completed game transitions independently of legacy cosmetic style names.
+ let previousMode=state.mode,previousHits=Number(state.hits)||0,gameTrace=[];
+ setInterval(()=>{const mode=state.mode,hits=Number(state.hits)||0;
+  if(hits>previousHits){gameTrace.push({event:'hit',mode,hits});if(!kind)effect('shoe');}
+  if(mode!==previousMode&&(mode==='rush'||mode==='upper')){gameTrace.push({event:'rush-entry',mode,hits});effect(mode==='upper'?'dream':'rush');}
+  previousMode=mode;previousHits=hits;if(gameTrace.length>120)gameTrace.splice(0,gameTrace.length-120);
+ },100);
  sync();ambient();
- window.DD116Info=()=>({kind,enabled:enabled.checked,trace:trace.slice(),active:mech.classList.contains('on'),audio:{state:mechAudio?.state||'uninitialized',volume:Number(volume.value),nodes:audioNodes.length,trace:audioTrace.slice()}});
+ window.DD116Info=()=>({kind,enabled:enabled.checked,trace:trace.slice(),active:mech.classList.contains('on'),push:{count:pushCount,active:cab.hasAttribute('data-dg-push'),trace:pushTrace.slice()},gameTrace:gameTrace.slice(),audio:{state:mechAudio?.state||'uninitialized',volume:Number(volume.value),nodes:audioNodes.length,trace:audioTrace.slice()}});
 })();
