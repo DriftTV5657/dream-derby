@@ -111,7 +111,7 @@ lcd.append(mech);
  try{enabled.checked=localStorage.getItem('dg116-enabled')!=='off';}catch{}
  let timer=null,trace=[],serial=0,kind='',lastAt=0;
  const color={drop:'#d2b96a',gate:'#87b9a4',shoe:'#e8c96f',frame:'#e9d8a5',sudden:'#ffc454',rainbow:'#c9b3ff',rush:'#ff7847',dream:'#fff2cc'};
- const ambient=()=>{let c=({normal:'#65b68e',rush:'#c6a66a',upper:'#b4a2db',time:'#76a9d4'})[state.mode]||'#65b68e';if(state.mode==='normal'&&Number(stageId)===4)c='#809fcd';cab.style.setProperty('--dg-light',c)};
+ const ambient=()=>{let c=({normal:'#65b68e',rush:'#c6a66a',upper:'#b4a2db',time:'#76a9d4'})[state.mode]||'#65b68e';if(state.mode==='normal'&&Number(stageId)===4)c='#809fcd';if(state.mode==='normal'&&lcd.dataset.dgWander)c=({rush:'#c6a66a',special:'#d5c5f8',world:'#82b7e8'})[lcd.dataset.dgWander]||c;cab.style.setProperty('--dg-light',c)};
  // Original synthesized cabinet foley, isolated from game RNG and music.
  let mechAudio=null,mechBus=null,noiseBuffer=null,audioTrace=[],audioNodes=[];
  const mechVolume=document.createElement('label');
@@ -205,6 +205,35 @@ lcd.append(mech);
  next08=function(...args){effect('drop');return oldNext(...args)};
  setInterval(()=>{if(!kind)ambient();if((document.hidden||!enabled.checked)&&kind)clear()},250);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)clear()});
+ // A transient visual detour, not a new lottery mode. Crypto entropy is isolated from the game RNG.
+ const wanderRoutes=['rush','special','world'],wanderTitles={rush:'DREAM RUSH / 国内G1決戦',special:'SPECIAL RUSH / 白馬伝説',world:'WORLD RUSH / 海外遠征'};
+ const wanderWins={rush:['夢への招待状','国内の強豪が集結'],special:['伝説の白馬との邂逅','ミラクルの祝福'],world:['世界への挑戦状','夢の舞台は世界へ']};
+ let wander=null,wanderTrace=[],wanderLastSpin=-1,wanderSpin=-1,wanderRoute=null;
+ function wanderNote(event){wanderTrace.push(event);if(wanderTrace.length>100)wanderTrace.shift();}
+ function endWander(reason){if(wander)wanderNote({event:'exit',route:wander.route,reason,spin:state.spins});wander=null;delete lcd.dataset.dgWander;}
+ function entropy(){try{return crypto.getRandomValues(new Uint32Array(1))[0]/4294967296}catch{return 1}}
+ const originalChooseStage=chooseStage;
+ chooseStage=function(demo,...args){
+  const before=stageId,result=originalChooseStage.call(this,demo,...args);
+  if(demo||demoActive||state.mode!=='normal'||!enabled.checked||reduced()){endWander('inactive');wanderRoute=null;return result;}
+  if(lcd.dataset.rare){endWander('existing-rare');wanderRoute=null;return result;}
+  const spin=state.spins;
+  if(spin!==wanderLastSpin){
+   wanderLastSpin=spin;
+   if(wander&&wander.remaining===0)endWander('expired');
+   if(!wander&&before!==stageId&&entropy()<.004){const route=wanderRoutes[Math.min(2,Math.floor(entropy()*3))];wander={route,remaining:2+Math.min(3,Math.floor(entropy()*4))};wanderNote({event:'enter',route,duration:wander.remaining,spin});}
+   if(wander){wander.remaining--;wanderSpin=spin;wanderRoute=wander.route;}
+   else{wanderSpin=-1;wanderRoute=null;}
+  }
+  if(wander&&wanderSpin===spin){
+   const route=wander.route,entry=stage10[route]?.[Math.floor(Math.max(0,spin-1)/3)%stage10[route].length];
+   lcd.dataset.dgWander=route;
+   if(entry){const src=typeof scenery11!=='undefined'&&scenery11[entry[0]]||B[entry[2]];if(src)$('bg').style.backgroundImage="url('"+src+"')";}
+   $('stage').textContent='特別 / '+wanderTitles[route];if(!kind)ambient();
+  }
+  return result;
+ };
+ enabled.addEventListener('change',()=>{if(!enabled.checked&&wander){endWander('disabled');wanderRoute=null;if(state.mode==='normal'&&!lcd.dataset.rare){$('bg').style.backgroundImage="url('"+B[stageId]+"')";$('stage').textContent=stages[stageId]+'ステージ';}}});
  // Bonus-only stage presentations: use the already resolved result, never a second lottery.
  const rareTitles={rain:['雨の決戦','雨雲を越えて、勝利の光'],sunset:['黄昏の競馬場','黄金の夕映え、栄光のゴール'],dawn:['夜明けの牧場','新しい朝、夢の始まり'],white:['白馬伝説','ミラクル、伝説の勝利']};
  const specialOverlay=document.createElement('div');specialOverlay.className='dg-special-entry';specialOverlay.hidden=true;specialOverlay.setAttribute('aria-hidden','true');specialOverlay.innerHTML='<strong></strong><span></span>';lcd.append(specialOverlay);
@@ -217,6 +246,7 @@ lcd.append(mech);
   pendingEntry=null;
   if(!demoActive&&roundOrigin10==='normal'&&d&&['rush','upper'].includes(d.next)){
    const rare=lcd.dataset.rare;
+   if(wanderSpin===state.spins&&Object.hasOwn(wanderWins,wanderRoute)){const [title,sub]=wanderWins[wanderRoute];await specialCard(wanderRoute==='world'?'world':wanderRoute==='special'?'white':'sunset',title+' BONUS',sub,'shoe');wanderNote({event:'hit',route:wanderRoute,spin:state.spins});endWander('hit');wanderRoute=null;}
    if(Object.hasOwn(rareTitles,rare)){const [title,sub]=rareTitles[rare];await specialCard(rare,title+' BONUS',sub,'shoe');pendingEntry={theme:rare,next:d.next};}
    if(d.sudden)pendingEntry={theme:'sudden',next:d.next};
   }
@@ -240,5 +270,5 @@ lcd.append(mech);
   previousMode=mode;previousHits=hits;if(gameTrace.length>120)gameTrace.splice(0,gameTrace.length-120);
  },100);
  sync();ambient();
- window.DD116Info=()=>({kind,enabled:enabled.checked,trace:trace.slice(),active:mech.classList.contains('on'),push:{count:pushCount,active:cab.hasAttribute('data-dg-push'),trace:pushTrace.slice()},gameTrace:gameTrace.slice(),special:{active:!specialOverlay.hidden,trace:specialTrace.slice()},reach:{phase:reachPhase,progress:reachProgress,trace:reachTrace.slice()},audio:{state:mechAudio?.state||'uninitialized',volume:Number(volume.value),nodes:audioNodes.length,trace:audioTrace.slice()}});
+ window.DD116Info=()=>({kind,enabled:enabled.checked,trace:trace.slice(),active:mech.classList.contains('on'),push:{count:pushCount,active:cab.hasAttribute('data-dg-push'),trace:pushTrace.slice()},gameTrace:gameTrace.slice(),wander:{route:wander?.route||null,remaining:wander?.remaining||0,trace:wanderTrace.slice()},special:{active:!specialOverlay.hidden,trace:specialTrace.slice()},reach:{phase:reachPhase,progress:reachProgress,trace:reachTrace.slice()},audio:{state:mechAudio?.state||'uninitialized',volume:Number(volume.value),nodes:audioNodes.length,trace:audioTrace.slice()}});
 })();
