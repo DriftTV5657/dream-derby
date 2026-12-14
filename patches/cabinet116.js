@@ -96,7 +96,7 @@
 @media(prefers-reduced-motion:reduce){.dg116 *{animation:none!important}}
 
 .dg116[data-dg-push] .push{animation:dgPushStrike .42s ease-out both;outline:2px solid #ffdf9a;box-shadow:0 0 16px #ffcf68,inset 0 0 10px #fff}
-.dg116[data-dg-push] .dg-rail i{background:#ffe0a0;box-shadow:0 0 10px #ffe0a0;opacity:1}
+.dg116[data-dg-push] .dg-rail i{background:#ffe0a0;box-shadow:0 0 10px #ffe0a0;opacity:1;transition:none;animation:none}
 @keyframes dgPushStrike{0%{transform:translateY(3px)}15%{transform:translate(-2px,1px)}30%{transform:translate(2px,0)}45%{transform:translate(-1px,0)}65%,100%{transform:none}}
 @media(prefers-reduced-motion:reduce){.dg116[data-dg-push] .push{animation:none!important}}
 `;document.head.append(css);
