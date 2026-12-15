@@ -46,7 +46,9 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    window.testHold=(u,n)=>{const saved=Math.random;const values=[u,(n-.5)/9,.5,.9,.5,.9,.5,.5,.5,.5];Math.random=()=>values.shift()??.5;try{const h=makeHold();h.revealed=true;return h;}finally{Math.random=saved;}};
    window.runWorldHold=h=>{queue.push(h);paused=false;consume();};
   });
+  const exits=await p.evaluate(()=>DD116WorldExitInfo().count);
   a=await run(.95,7,false);assert.equal(a.world,false);assert.equal(a.mode,'time');assert.equal(a.time,100);
+  assert.equal(await p.evaluate(()=>DD116WorldExitInfo().count),exits+1);
   assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('dd-v03')).world),false);
   await p.evaluate(()=>{state.mode='normal';state.world=false;const styles=$('rushStyle09');styles.value='world';chooseStage(false);update();});
   assert.equal(await p.evaluate(()=>worldTier()),false);
@@ -73,7 +75,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
   await Promise.all([p.waitForURL(u=>u.href!==recoveredUrl&&u.searchParams.has('recover')),p.locator('#dd115Reset').click()]);
   await p.waitForFunction(()=>state.mode==='normal'&&state.spins===0&&!worldTier());
   assert.equal(await p.evaluate(()=>queue.length),0);
-  assert.deepEqual(errors,[]);rows.push({viewport,promotion:true,precomputedHold:true,allSymbolContinuation:true,saveReload:true,missToTime:true,normalIsolated:true,recoveryWithWorldHolds:true,reset:true});
+  assert.deepEqual(errors,[]);rows.push({viewport,promotion:true,precomputedHold:true,allSymbolContinuation:true,saveReload:true,missToTime:true,worldEnding:true,normalIsolated:true,recoveryWithWorldHolds:true,reset:true});
   await p.close();
  }
  }finally{await browser.close();fs.writeFileSync('world116-results.json',JSON.stringify(rows,null,2));}
