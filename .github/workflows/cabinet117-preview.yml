@@ -1,0 +1,70 @@
+name: DREAM GATE sculpted cabinet preview
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/cabinet-mechanical-effects]
+    paths: ['.github/workflows/cabinet117-preview.yml','patches/cabinet117-shell.js','patches/browser-cabinet117.cjs']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Retrieve verified WORLD release and apply presentation-only housing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/49482332572" --jq '.conclusion' | grep -Fx success
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16850698946/zip" >/tmp/base.zip
+          echo '46f26f20ae70f0a79d08b34e9d43e8128ca2a9a858b430af6c215f45c12475ff  /tmp/base.zip' | sha256sum -c -
+          mkdir /tmp/site
+          unzip -q /tmp/base.zip -d /tmp/site
+          node --check patches/cabinet117-shell.js
+          cp patches/cabinet116.js patches/cabinet117-shell.js /tmp/site/
+          python3 - <<'PY'
+          import zipfile,re
+          from pathlib import Path
+          p=Path('/tmp/site')
+          f=p/'index.html'
+          old=f.read_text()
+          assert old.count('</body>')==1
+          f.write_text(old.replace('</body>','<script src="cabinet117-shell.js"></script></body>'))
+          with zipfile.ZipFile('/tmp/base.zip') as z:
+              for n in z.namelist():
+                  if not n.endswith('/') and n not in ('index.html','cabinet116.js'):
+                      assert z.read(n)==(p/n).read_bytes(),n
+              def norm(s):
+                  s=re.sub(r' /\* (?:On small screens put the LCD|Keep the LCD physically embedded).*?\*/',' LCD_COMMENT',s,flags=re.S)
+                  return re.sub(r' \.dg116 \.board\{display:(?:flex|block);.*?\n \.dg116 \.board \.lcd\{[^}]+\}(?:\n \.dg116 \.board \.lcdtop\{padding:2px 3px;gap:2px\})?',' LCD_GEOMETRY',s,flags=re.S)
+              assert norm(z.read('cabinet116.js').decode())==norm((p/'cabinet116.js').read_text())
+          print('All original game scripts and media preserved; only housing and embedded LCD CSS differ.')
+          PY
+      - name: Inspect actual browser geometry and capture all housing views
+        run: |
+          set -eu
+          npm install --no-save --ignore-scripts playwright@1.56.1
+          npx playwright install chromium
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory /tmp/site >/tmp/server.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8765/ -o /dev/null
+          SITE_URL=http://127.0.0.1:8765/ node patches/browser-cabinet117.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cabinet117-visual-review
+          path: |
+            cabinet117-*.png
+            cabinet117-results.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cabinet117-preview
+          path: /tmp/site/
+          include-hidden-files: true
