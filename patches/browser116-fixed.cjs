@@ -66,7 +66,7 @@ const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('nod
     if(rare>=0&&hit){const theme=['rain','sunset','dawn','white'][rare];assert(newSpecial.some(e=>e.theme===theme&&e.title.endsWith(' BONUS')&&!e.preview));assert(newSpecial.some(e=>e.theme===theme&&e.title==='RUSH 突入'&&!e.preview));}
     if(!hit)assert.equal(newSpecial.length,0);
     if(sudden)assert(newSpecial.some(e=>e.theme==='sudden'&&e.title==='RUSH 突入'&&!e.preview));
-    if(detour>=0){const route=['rush','special','world'][detour],events=await p.evaluate(()=>DD116Info().wander.trace);assert(events.slice(before.wanderCount).some(e=>e.event==='reach'&&e.route===route&&e.hit===false));assert.equal(snap.mode,'normal');}
+    if(detour>=0){const route=['rush','special','world'][detour],events=await p.evaluate(()=>DD116Info().wander.trace);assert(events.slice(before.wanderCount).some(e=>e.event==='reach'&&e.route===route&&e.hit===false));assert.equal(snap.mode,'normal');const live=await p.evaluate(spin=>DD116Info().reach.liveTrace.filter(e=>e.spin===spin).map(e=>e.phase),snap.spins);assert.deepEqual(live,[0,1,2]);assert.equal(await p.evaluate(()=>DD116Info().reach.live),false);}
     assert.equal(after.paid-before.paid,hit?1000:0);assert.equal(after.attacker-before.attacker,hit?100:0);
     assert.deepEqual(errors,[]);
     console.log('PASS STANDARD REACH',JSON.stringify({viewport,n,hit,seed,snap}));
