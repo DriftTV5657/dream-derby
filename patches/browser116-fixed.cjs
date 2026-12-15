@@ -41,7 +41,7 @@ const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('nod
      let x=seed>>>0;Math.random=()=>{x=(Math.imul(x,1664525)+1013904223)>>>0;return x/4294967296;};
      const h=makeHold(),d=draw('normal',[hit?0:.9999,(n-.5)/9,sudden?0:.5,.9]);
      h.results.normal={...d,reach:true};h.kinds.normal='normal';h.shapes.normal='shoe';h.revealed=true;
-     state.mode='normal';if(rare>=0){rareLeft=1;rareIndex=rare;}queue.push(h);paused=false;if(detour>=0){rareLeft=0;stageAge=7;const old=crypto.getRandomValues;const values=[0,(detour+.1)/3,.9];crypto.getRandomValues=a=>{a[0]=Math.floor((values.shift()??.9)*4294967296);return a;};try{consume()}finally{crypto.getRandomValues=old}}else consume();
+     state.mode='normal';if(rare>=0){rareLeft=1;rareIndex=rare;}queue.push(h);paused=false;if(detour>=0){const enabled=$('dg116enabled');enabled.checked=false;enabled.dispatchEvent(new Event('change'));enabled.checked=true;enabled.dispatchEvent(new Event('change'));rareLeft=0;stageAge=7;const old=crypto.getRandomValues,random=Math.random;const values=[0,(detour+.1)/3,.9];crypto.getRandomValues=a=>{a[0]=Math.floor((values.shift()??.9)*4294967296);return a;};Math.random=()=>.5;try{consume()}finally{crypto.getRandomValues=old;Math.random=random}}else consume();
    };
    window.__finishKingBonus=()=>{let guard=180;devMode=true;$('power').value='88';while(bonus&&guard--){launch();for(let j=0;j<1800&&(physical.length||bonus?.cool>0);j++)step(1/120);}return !bonus;};
    return {custom:$('custom09').value,voice:$('voice').checked,music:$('music').checked,options:[...$('custom09').options].map(x=>[x.value,x.text]),motion:$('motion09').checked};
