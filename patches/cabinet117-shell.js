@@ -52,3 +52,31 @@
  g.restore();
  document.querySelector('.dg117').dataset.dg117BoardFinish='chrome';
 })();
+
+/* Mechanical role parts: reuse original moving nodes and timing; no gameplay writes. */
+(()=>{
+ const mech=document.querySelector('.dg117 .dg-mech'),svg=mech?.querySelector('.dg-drop svg'),logo=svg?.querySelector('.dg-logo');
+ if(!svg||!logo)return;
+ const ns='http://www.w3.org/2000/svg',el=(tag,attrs)=>{const e=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);return e};
+ const defs=svg.querySelector('defs');
+ for(const [id,stops] of [['dg117steel',['#171d1b','#9da8a3','#e9efea','#4f5b55','#1d2521']],['dg117enamel',['#458f70','#16402e','#0b2017','#102f20','#060f0a']],['dg117edge',['#2f2112','#a48045','#f1d598','#6b4a22','#342615']]]){
+  const grad=el('linearGradient',{id,x1:'0',y1:'0',x2:'.2',y2:'1'});
+  stops.forEach((c,i)=>grad.append(el('stop',{offset:i/(stops.length-1),'stop-color':c})));defs.append(grad);
+ }
+ const shape='M18 35 66 12H274L322 35 310 95 170 121 30 95Z';
+ const front=logo.querySelector('path');
+ const body=el('path',{d:shape,transform:'translate(0 7)',fill:'url(#dg117edge)',stroke:'#191a15','stroke-width':'8','stroke-linejoin':'round'});
+ logo.prepend(body);
+ front.setAttribute('fill','url(#dg117enamel)');front.setAttribute('stroke-linejoin','round');
+ const lip=el('path',{d:'M29 40 70 21H270L311 40 301 88 170 111 39 88Z',fill:'none',stroke:'#f8e4ab','stroke-opacity':'.72','stroke-width':'1.7'});
+ front.after(lip);
+ const spine=el('path',{d:'M56 24V2H86V19M254 19V2H284V24',fill:'none',stroke:'url(#dg117steel)','stroke-width':'9','stroke-linejoin':'round'});
+ logo.prepend(spine);
+ for(const [x,y] of [[34,43],[306,43],[43,87],[297,87],[170,111]]){
+  logo.append(el('circle',{cx:x,cy:y,r:'4.2',fill:'url(#dg117steel)',stroke:'#30281d','stroke-width':'1'}),el('path',{d:'M'+(x-2)+' '+(y+1)+'l4 -2',stroke:'#38352e','stroke-width':'1'}));
+ }
+ for(const t of logo.querySelectorAll('text')){t.setAttribute('paint-order','stroke fill');t.setAttribute('stroke','#372817');t.setAttribute('stroke-width','1.4');t.style.filter='drop-shadow(0px 2px 0px #020503)';}
+ const rails=document.createElement('div');rails.className='dg117-actuator';rails.setAttribute('aria-hidden','true');rails.innerHTML='<i></i><i></i>';mech.prepend(rails);
+ const st=document.createElement('style');st.textContent="\n.dg117 .dg117-actuator{position:absolute;top:0;left:22%;right:22%;height:46%;display:flex;justify-content:space-between;pointer-events:none;visibility:hidden}\n.dg117 .dg117-actuator i{width:9%;height:100%;border:1px solid #bdb9a3;border-radius:0 0 3px 3px;background:linear-gradient(90deg,#151b18,#73807a 20%,#e1e4d6 41%,#56635c 57%,#1b231e 86%);box-shadow:2px 3px 4px #000b;transform-origin:top;transform:scaleY(0)}\n.dg117 .dg-mech.on:is([data-kind=drop],[data-kind=sudden],[data-kind=rush],[data-kind=dream]) .dg117-actuator{visibility:visible}\n.dg117 .dg-mech.on .dg117-actuator i{animation:dg117Extend .85s both}\n@keyframes dg117Extend{0%{transform:scaleY(0)}32%{transform:scaleY(1)}42%{transform:scaleY(.83)}54%,100%{transform:scaleY(.93)}}\n.dg117 .dg-drop svg{overflow:visible}\n.dg117 .dg-shoe{filter:drop-shadow(0 4px 0 #765225) drop-shadow(0 5px 1px #151610)}\n.dg117 .dg-door{border:6px ridge #c2a77b;background:linear-gradient(100deg,#232c28 0%,#68776e 5%,#1b2721 9%,#38483d 45%,#7e8a7c 48%,#0c150f 53%,#3d5142 88%,#151c17 100%);box-shadow:inset 0 0 0 2px #161c17,inset 0 0 13px #000,0 5px 7px #000}\n.dg117 .dg-door:before{content:'';position:absolute;inset:8% 7%;border:2px solid #b6a77f;border-radius:3px;background:repeating-linear-gradient(90deg,transparent 0 15%,#9b9e8e 16% 19%,#141c16 20% 23%,transparent 24% 33%);box-shadow:inset 0 0 4px #000}\n.dg117 .dg-door:after{content:'';position:absolute;left:4%;right:4%;top:16%;height:8%;border:1px solid #c2b48b;background:linear-gradient(#e5d9a6,#958258 27%,#30291b 60%,#c4b488);box-shadow:0 2px 2px #000}\n.dg117 .dg-mech .dg-gateword{z-index:2;letter-spacing:.03em;color:#fff1c0;text-shadow:0 2px #785c32,0 4px #080d09,0 0 5px #000}\n@media(prefers-reduced-motion:reduce){.dg117 .dg117-actuator{display:none}}\n";document.head.append(st);
+ mech.dataset.dg117Mechanics='ready';
+})();
