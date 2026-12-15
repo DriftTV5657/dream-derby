@@ -80,3 +80,29 @@
  const st=document.createElement('style');st.textContent="\n.dg117 .dg117-actuator{position:absolute;top:0;left:22%;right:22%;height:46%;display:flex;justify-content:space-between;pointer-events:none;visibility:hidden}\n.dg117 .dg117-actuator i{width:9%;height:100%;border:1px solid #bdb9a3;border-radius:0 0 3px 3px;background:linear-gradient(90deg,#151b18,#73807a 20%,#e1e4d6 41%,#56635c 57%,#1b231e 86%);box-shadow:2px 3px 4px #000b;transform-origin:top;transform:scaleY(0)}\n.dg117 .dg-mech.on:is([data-kind=drop],[data-kind=sudden],[data-kind=rush],[data-kind=dream]) .dg117-actuator{visibility:visible}\n.dg117 .dg-mech.on .dg117-actuator i{animation:dg117Extend .85s both}\n@keyframes dg117Extend{0%{transform:scaleY(0)}32%{transform:scaleY(1)}42%{transform:scaleY(.83)}54%,100%{transform:scaleY(.93)}}\n.dg117 .dg-drop svg{overflow:visible}\n.dg117 .dg-shoe{filter:drop-shadow(0 4px 0 #765225) drop-shadow(0 5px 1px #151610)}\n.dg117 .dg-door{border:6px ridge #c2a77b;background:linear-gradient(100deg,#232c28 0%,#68776e 5%,#1b2721 9%,#38483d 45%,#7e8a7c 48%,#0c150f 53%,#3d5142 88%,#151c17 100%);box-shadow:inset 0 0 0 2px #161c17,inset 0 0 13px #000,0 5px 7px #000}\n.dg117 .dg-door:before{content:'';position:absolute;inset:8% 7%;border:2px solid #b6a77f;border-radius:3px;background:repeating-linear-gradient(90deg,transparent 0 15%,#9b9e8e 16% 19%,#141c16 20% 23%,transparent 24% 33%);box-shadow:inset 0 0 4px #000}\n.dg117 .dg-door:after{content:'';position:absolute;left:4%;right:4%;top:16%;height:8%;border:1px solid #c2b48b;background:linear-gradient(#e5d9a6,#958258 27%,#30291b 60%,#c4b488);box-shadow:0 2px 2px #000}\n.dg117 .dg-mech .dg-gateword{z-index:2;letter-spacing:.03em;color:#fff1c0;text-shadow:0 2px #785c32,0 4px #080d09,0 0 5px #000}\n@media(prefers-reduced-motion:reduce){.dg117 .dg117-actuator{display:none}}\n";document.head.append(st);
  mech.dataset.dg117Mechanics='ready';
 })();
+
+
+/* Molded transparent side covers and plated board trim; static cosmetic layer only. */
+(()=>{
+ if(!document.querySelector('.dg117')||typeof g==='undefined')return;
+ g.save();
+ const poly=(pts,fill,stroke,width=1)=>{g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fillStyle=fill;g.fill();if(stroke){g.strokeStyle=stroke;g.lineWidth=width;g.stroke();}};
+ const gradient=(x,y,x2,y2,stops)=>{const p=g.createLinearGradient(x,y,x2,y2);for(const [a,c] of stops)p.addColorStop(a,c);return p;};
+ for(const mirror of [false,true]){
+  g.save();if(mirror){g.translate(600,0);g.scale(-1,1);}
+  // A recessed molded insert on the pre-existing gold lower wing, not a new obstacle.
+  const shell=[[12,457],[42,433],[68,485],[151,558],[111,597],[37,548]];
+  poly(shell,gradient(25,443,125,590,[[0,'#090e0ddd'],[.18,'#7f9f8b'],[.28,'#173d2b'],[.57,'#0d241a'],[.82,'#416453'],[1,'#080e0b']]),'#e2cba1',2);
+  const lens=[[22,461],[41,445],[64,493],[135,558],[111,582],[45,541]];
+  poly(lens,gradient(20,455,138,575,[[0,'#d8f7e999'],[.17,'#b8ebd344'],[.27,'#244b3855'],[.52,'#80c7a733'],[.68,'#c4f1cd77'],[.85,'#13342699'],[1,'#a6d7ba88']]),'#d4ebd099',1.3);
+  for(let i=0;i<4;i++){const x=47+i*18,y=504+i*13;poly([[x-10,y-9],[x+7,y-2],[x+13,y+13],[x-4,y+7]],gradient(x-10,y-9,x+13,y+13,[[0,'#d5ffdebb'],[.28,'#5cb18a88'],[.64,'#0e3525aa'],[1,'#9ecaa9aa']]),'#a7cdb2aa',.8);}
+  poly([[22,462],[41,445],[44,451],[28,467],[49,535],[111,579],[111,582],[45,541]],'#f5fff466');
+  // Faceted caps on the pre-existing decorative upper wing. Narrow enough to leave rail visible.
+  for(let j=0;j<7;j++){const y=149+j*34;poly([[5,y-10],[18,y-16],[25,y-3],[22,y+12],[7,y+20]],gradient(5,y-10,25,y+15,[[0,'#ecffe6b0'],[.18,'#a9e7d088'],[.48,'#255d4388'],[.77,'#86c1a777'],[1,'#193a2cbb']]),'#e3efd077',.9);poly([[5,y-10],[18,y-16],[20,y-11],[9,y-5],[7,y+20],[5,y+13]],'#f7ffef66');}
+  g.restore();
+ }
+ // Redraw existing guide bars and metallic pin heads above the static art.
+ for(const a of bars){line(g,a.x1,a.y1,a.x2,a.y2,8,'#1d1712');line(g,a.x1,a.y1,a.x2,a.y2,5,'#b6a18a');line(g,a.x1,a.y1-1,a.x2,a.y2-1,1.5,'#fff0cf');}
+ for(const p of pins){const a=g.createRadialGradient(p.x-1.1,p.y-1.5,.1,p.x,p.y,3.6);a.addColorStop(0,'#fffef7');a.addColorStop(.27,'#dcd9cd');a.addColorStop(.64,'#515650');a.addColorStop(.86,'#d3c8ae');a.addColorStop(1,'#514937');g.fillStyle=a;g.beginPath();g.arc(p.x,p.y,3.6,0,Math.PI*2);g.fill();}
+ g.restore();document.querySelector('.dg117').dataset.dg117Glass='ready';
+})();
