@@ -4,10 +4,10 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  const rows=[];
  try{
  for(const viewport of [{width:390,height:844},{width:1440,height:900}]){
-  const p=await browser.newPage({viewport});const errors=[];p.on('pageerror',e=>errors.push(String(e.stack||e)));
+  const p=await browser.newPage({viewport});const errors=[];p.on('pageerror',e=>{errors.push(String(e.stack||e));console.log('WORLD PAGEERROR',String(e.stack||e));});
   await p.goto(process.env.SITE_URL,{waitUntil:'load'});
   await p.evaluate(()=>{
-   $('speed').value='0.45';$('sound').checked=false;$('voice').checked=false;$('music').checked=false;$('pushTime09').value='1';
+   $('speed').value='0.45';$('sound').checked=false;$('voice').checked=false;$('music').checked=false;$('pushTime09').value='8';if($('pushTime09').value!=='8')throw Error('Missing finite PUSH timeout option');
    const style=$('rushStyle09');style.value=[...style.options].find(o=>o.value!=='world').value;
    window.testHold=(u,n)=>{const saved=Math.random;let calls=0;const values=[u,(n-.5)/9,.5,.9,.5,.9,.5,.5,.5,.5];Math.random=()=>{calls++;return values.shift()??.5;};let h;try{h=makeHold()}finally{Math.random=saved;}if(calls!==10)throw Error('hold entropy count '+calls);h.revealed=true;return h;};
    window.finishWorldBonus=()=>{let guard=180;devMode=true;$('power').value='88';while(bonus&&guard--){launch();for(let j=0;j<1800&&(physical.length||bonus?.cool>0);j++)step(1/120);}return !bonus;};
@@ -18,11 +18,12 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
   await p.locator('#leftPower').click();
   const pre=await p.evaluate(()=>({upper:precomputedWorld.results.upper,world:precomputedWorld.results.world,key:worldHoldKey(precomputedWorld),mode:$('mode').textContent}));
   assert.equal(pre.upper.hit,false);assert.equal(pre.world.hit,true);assert.equal(pre.key,'upper');assert.equal(pre.mode,'ドリームRUSH');
+  async function waitWorld(predicate,label){try{await p.waitForFunction(predicate,{},{timeout:90000});}catch(e){const snap=await p.evaluate(()=>({state,busy,bonus:!!bonus,paused,queue:queue.length,active:activeHold,waitingPush:!!pushResolve,pushTime:$('pushTime09').value,style:$('rushStyle09').value,profile:profile10,text:$('lcd').innerText.slice(0,500),recovery:window.DD115RecoveryInfo?.()}));console.log('WORLD STALL',JSON.stringify({label,viewport,snap,errors}));await p.screenshot({path:'world-stall-'+viewport.width+'.png',fullPage:true});throw e;}}
   async function run(u,n,hit){
    const before=await p.evaluate(()=>({hits:state.hits,paid:paidBalls,spins:state.spins}));
    await p.evaluate(([u,n])=>runWorldHold(testHold(u,n)),[u,n]);
-   if(hit){await p.waitForFunction(()=>!!bonus,{},{timeout:90000});assert(await p.evaluate(()=>finishWorldBonus()));}
-   await p.waitForFunction(()=>!busy,{},{timeout:90000});
+   if(hit){await waitWorld(()=>!!bonus,'bonus');assert(await p.evaluate(()=>finishWorldBonus()));}
+   await waitWorld(()=>!busy,'finish');
    const a=await p.evaluate(()=>({hits:state.hits,paid:paidBalls,spins:state.spins,mode:state.mode,world:worldTier(),streak:state.streak,label:$('mode').textContent,route:route10(state.mode),time:state.timeLeft}));
    assert.equal(a.hits,before.hits+Number(hit));assert.equal(a.paid,before.paid+(hit?1000:0));assert.equal(a.spins,before.spins+1);return a;
   }
@@ -31,7 +32,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
   // A hold created before promotion is consumed using the precomputed WORLD result.
   const before=await p.evaluate(()=>({hits:state.hits,paid:paidBalls}));
   await p.evaluate(()=>runWorldHold(precomputedWorld));
-  await p.waitForFunction(()=>!!bonus,{},{timeout:90000});assert(await p.evaluate(()=>finishWorldBonus()));await p.waitForFunction(()=>!busy,{},{timeout:90000});
+  await waitWorld(()=>!!bonus,'bonus');assert(await p.evaluate(()=>finishWorldBonus()));await waitWorld(()=>!busy,'finish');
   const kept=await p.evaluate(()=>({hits:state.hits,paid:paidBalls,world:worldTier(),mode:state.mode}));
   assert.equal(kept.hits,before.hits+1);assert.equal(kept.paid,before.paid+1000);assert.equal(kept.world,true);assert.equal(kept.mode,'upper');
   // Persistent game state and recovery checkpoint must remain compatible.
@@ -39,7 +40,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
   assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('dd-v03')).world),true);
   await p.reload({waitUntil:'load'});await p.waitForFunction(()=>typeof worldTier==='function'&&worldTier());
   assert.equal(await p.evaluate(()=>$('mode').textContent),'WORLD RUSH');
-  await p.evaluate(()=>{$('speed').value='0.45';$('sound').checked=false;$('voice').checked=false;$('music').checked=false;});
+  await p.evaluate(()=>{$('speed').value='0.45';$('sound').checked=false;$('voice').checked=false;$('music').checked=false;$('pushTime09').value='8';});
   // Reload re-creates test helpers; define them again through a small local wrapper.
   await p.evaluate(()=>{
    window.testHold=(u,n)=>{const saved=Math.random;const values=[u,(n-.5)/9,.5,.9,.5,.9,.5,.5,.5,.5];Math.random=()=>values.shift()??.5;try{const h=makeHold();h.revealed=true;return h;}finally{Math.random=saved;}};
