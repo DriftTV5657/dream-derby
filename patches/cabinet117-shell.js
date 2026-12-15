@@ -23,3 +23,32 @@
  if(recovery){const service=document.createElement('section');service.className='panel dg117-service';const title=document.createElement('div');title.className='heading';title.textContent='遊技設定・メンテナンス';service.append(title,recovery);side.append(service);}
  const css=document.createElement('style');css.textContent="\n.dg117 .holdrow{background:linear-gradient(180deg,#292f29,#080c0a 20%,#0d1510 80%,#3b463d);border:2px solid #81765e;box-shadow:inset 0 0 0 2px #080b09;padding:5px 12px;margin-top:12px;border-radius:7px}\n.dg117 .controls{position:relative;grid-template-columns:1fr 1.25fr 1fr;gap:10px;border:2px solid #b4a07d;border-radius:18px 18px 8px 8px;background:linear-gradient(120deg,#212d25,#0a0e0b 43%,#28382b);padding:13px 10px 16px;box-shadow:inset 0 2px 2px #fff3,0 3px 0 #050705}\n.dg117 .controls #start,.dg117 .controls #pause{position:relative;border:2px solid #605f51;border-radius:12px;background:linear-gradient(180deg,#343d34,#0b100c 60%,#050806);box-shadow:0 3px 0 #000,inset 0 1px 2px #d8e0c966;color:#e7e7d5;font-size:clamp(10px,1.2vw,13px);min-height:50px;padding:9px 4px}\n.dg117 .controls #start::before,.dg117 .controls #pause::before{content:'';display:inline-block;width:6px;height:6px;margin-right:5px;border-radius:50%;background:#9abca3;box-shadow:0 0 5px #98bb9c}\n.dg117 .controls .push{width:100%;min-height:60px;border-width:7px;border-radius:50%;background:radial-gradient(ellipse at 50% 15%,#fff9d6,#d8ae61 24%,#9d6626 53%,#40270f 99%) padding-box,var(--gold117) border-box;box-shadow:0 0 0 3px #161713,0 5px 0 3px #080907,inset 0 2px 2px #ffecad,inset 0 -7px 10px #4b2d0f;color:#342413;font-weight:1000;font-style:italic;font-size:clamp(16px,3vw,26px)}\n.dg117 .controls .push:not(:disabled){box-shadow:0 0 0 3px #161713,0 5px 0 3px #080907,0 0 20px var(--dg-light),inset 0 0 8px #fff}\n.dg117 .deck{margin-top:0;border-top:0;border-radius:0 0 24px 24px;padding:15px 12px 9px;gap:12px;background:linear-gradient(165deg,#415046 0%,#202a21 12%,#090e0a 40%,#2a392c 100%)}\n.dg117 .tray{min-height:105px;border:5px solid transparent;border-radius:16px 16px 42px 42px;background:radial-gradient(ellipse at 50% 12%,#161e18,#050706 58%,#26312a) padding-box,var(--gold117) border-box;box-shadow:inset 0 7px 14px #000,0 2px 3px #000}\n.dg117 .trayballs{filter:drop-shadow(0 3px 2px #000);padding-top:3px}\n.dg117 .traylabel{font-size:10px;letter-spacing:.16em;color:#bba67b}\n.dg117 .handlebox{padding:6px 2px 2px;background:radial-gradient(ellipse at 50% 35%,#27372b,transparent 70%);border-radius:40% 40% 8px 8px}\n.dg117 .handleface{border:2px solid #6b7164;background:repeating-conic-gradient(#1b241d 0deg 9deg,#39433b 9deg 13deg);box-shadow:inset 0 0 0 7px #0c100d,inset 0 0 0 10px #4a5348,inset 0 0 10px 11px #000}\n.dg117 .handleface b{font-size:10px;color:#d9d4c1;letter-spacing:.08em}\n.dg117 .roundmeter{border:1px solid #71664e;background:#080c09;color:#d3c093}\n.dg117-service #dd115Recovery{margin:5px 0 0}\n@media(max-width:760px){.dg117 .controls{gap:5px;padding:9px 5px 12px}.dg117 .controls #start,.dg117 .controls #pause{min-height:42px;padding:6px 2px;border-radius:8px}.dg117 .controls .push{min-height:45px;border-width:4px}.dg117 .deck{padding:9px 5px 6px;gap:5px}.dg117 .tray{min-height:80px;border-width:3px}.dg117 .traylabel{font-size:8px}.dg117 .handlebox{padding:4px 0 0}.dg117 .holdrow{padding:4px 5px}}\n";document.head.append(css);
 })();
+
+/* Static board finishing pass. Draw onto the existing static artwork once.
+   No changes to pin coordinates, collision radii, ports, or frame loop. */
+(()=>{
+ if(!document.querySelector('.dg117')||typeof g==='undefined'||typeof pins==='undefined')return;
+ g.save();
+ const chrome=(x,y,w,h)=>{const a=g.createLinearGradient(x,y,x+w,y+h);for(const [t,c] of [[0,'#33291d'],[.12,'#fff6dc'],[.27,'#ab986e'],[.42,'#494033'],[.53,'#f5e6bc'],[.72,'#897755'],[.9,'#fff1cf'],[1,'#342b20']])a.addColorStop(t,c);return a;};
+ // Countersunk fasteners at existing decorative panel joints, outside the ball lanes.
+ for(const [x,y] of [[108,123],[492,123],[108,418],[492,418],[24,453],[576,453],[110,588],[490,588]]){
+   g.fillStyle='#151611';g.beginPath();g.arc(x,y,4.8,0,Math.PI*2);g.fill();
+   g.fillStyle=chrome(x-4,y-4,8,8);g.beginPath();g.arc(x,y,3.6,0,Math.PI*2);g.fill();
+   g.strokeStyle='#4b4439';g.lineWidth=1.1;g.beginPath();g.moveTo(x-2,y+1.5);g.lineTo(x+2,y-1.5);g.stroke();
+ }
+ // Polish the original pin heads at precisely their physical positions.
+ for(const p of pins){
+   const a=g.createRadialGradient(p.x-1.1,p.y-1.5,.1,p.x,p.y,3.6);
+   a.addColorStop(0,'#fffef7');a.addColorStop(.18,'#f0e9dc');a.addColorStop(.38,'#a6a6a0');a.addColorStop(.64,'#4a4b48');a.addColorStop(.86,'#d3c8ae');a.addColorStop(1,'#514937');
+   g.fillStyle=a;g.beginPath();g.arc(p.x,p.y,3.6,0,Math.PI*2);g.fill();
+   g.fillStyle='#fff9e9aa';g.beginPath();g.ellipse(p.x-.9,p.y-1.2,1.1,.52,-.5,0,Math.PI*2);g.fill();
+ }
+ // Recessed chrome gasket around the original screen aperture, behind the actual LCD.
+ g.strokeStyle='#101512';g.lineWidth=5;g.strokeRect(105,129,390,282);
+ g.strokeStyle=chrome(105,129,390,282);g.lineWidth=2.2;g.strokeRect(105,129,390,282);
+ // Subtle directional glass highlight confined to the upper outer rim.
+ g.beginPath();g.moveTo(38,150);g.bezierCurveTo(60,44,164,36,275,35);
+ g.strokeStyle='#ffffff38';g.lineWidth=2;g.stroke();
+ g.restore();
+ document.querySelector('.dg117').dataset.dg117BoardFinish='chrome';
+})();
