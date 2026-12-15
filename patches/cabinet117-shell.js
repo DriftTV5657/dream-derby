@@ -106,3 +106,22 @@
  for(const p of pins){const a=g.createRadialGradient(p.x-1.1,p.y-1.5,.1,p.x,p.y,3.6);a.addColorStop(0,'#fffef7');a.addColorStop(.27,'#dcd9cd');a.addColorStop(.64,'#515650');a.addColorStop(.86,'#d3c8ae');a.addColorStop(1,'#514937');g.fillStyle=a;g.beginPath();g.arc(p.x,p.y,3.6,0,Math.PI*2);g.fill();}
  g.restore();document.querySelector('.dg117').dataset.dg117Glass='ready';
 })();
+
+
+/* Transparent lens illumination follows the existing cabinet effect state. */
+(()=>{
+ const cab=document.querySelector('.dg117'),board=document.getElementById('board');
+ if(!cab||!board||board.querySelector('.dg117-lightglass'))return;
+ const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
+ svg.classList.add('dg117-lightglass');svg.setAttribute('viewBox','0 0 600 690');svg.setAttribute('preserveAspectRatio','none');svg.setAttribute('aria-hidden','true');
+ for(const side of [0,1]){
+  const group=document.createElementNS(ns,'g');if(side)group.setAttribute('transform','translate(600 0) scale(-1 1)');
+  const add=(d,i)=>{const path=document.createElementNS(ns,'path');path.setAttribute('d',d);path.style.setProperty('--lens-index',String(i+side*3));group.append(path);};
+  for(let j=0;j<7;j++){const y=149+j*34;add(['M5',y-10,'L18',y-16,'L25',y-3,'L22',y+12,'L7',y+20,'Z'].join(' '),j);}
+  for(let j=0;j<4;j++){const x=47+j*18,y=504+j*13;add(['M',x-10,y-9,'L',x+7,y-2,'L',x+13,y+13,'L',x-4,y+7,'Z'].join(' '),j+7);}
+  svg.append(group);
+ }
+ board.append(svg);
+ const style=document.createElement('style');style.textContent="\n.dg117 .dg117-lightglass{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;overflow:hidden}\n.dg117 .dg117-lightglass path{fill:var(--dg-light);stroke:var(--dg-light);stroke-width:1;opacity:.16;transition:opacity .25s,fill .25s}\n.dg117[data-dg-active] .dg117-lightglass path,.dg117[data-dg-push] .dg117-lightglass path{opacity:.82;filter:drop-shadow(0 0 4px var(--dg-light));stroke:#fff5ce}\n.dg117[data-dg-active=rainbow] .dg117-lightglass path{fill:hsl(calc(var(--lens-index)*41deg),85%,65%);stroke:#fff;opacity:.88;filter:drop-shadow(0 0 5px #f8f5de)}\n.dg117[data-dg-muted] .dg117-lightglass path{opacity:0;filter:none}\n@media(prefers-reduced-motion:reduce){.dg117 .dg117-lightglass path{transition:none;filter:none}}\n";document.head.append(style);
+ cab.dataset.dg117Lighting='ready';
+})();
