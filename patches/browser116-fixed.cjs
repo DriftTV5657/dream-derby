@@ -80,8 +80,29 @@ const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('nod
     break;
    }
   }
+  // Exercise the actual consecutive-hit flow around the existing WORLD route threshold.
+  await p.evaluate(()=>{
+   state.mode='upper';state.streak=7;rareLeft=0;
+   const styles=$('rushStyle09');styles.value=[...styles.options].find(o=>o.value!=='world').value;
+   if(window.__original111Plan)DD111.plan=window.__original111Plan;
+   window.__worldTest=()=>{
+    const h=makeHold(),d=draw('upper',[0,(7-.5)/9,.5,.9]);
+    h.results.upper={...d,reach:true};h.kinds.upper='normal';h.shapes.upper='shoe';h.revealed=true;
+    queue.push(h);paused=false;consume();
+   };
+  });
+  for(const streak of [8,9,10]){
+   const before=await p.evaluate(()=>({hits:state.hits,paid:paidBalls,trace:DD116Info().special.trace.length}));
+   await p.evaluate(()=>__worldTest());
+   await p.waitForFunction(()=>!!bonus,{},{timeout:90000});assert(await p.evaluate(()=>__finishKingBonus()));
+   await p.waitForFunction(()=>!busy,{},{timeout:90000});
+   const after=await p.evaluate(()=>({streak:state.streak,hits:state.hits,paid:paidBalls,mode:state.mode,route:DD116Info().world.route,trace:DD116Info().special.trace}));
+   assert.equal(after.streak,streak);assert.equal(after.hits,before.hits+1);assert.equal(after.paid,before.paid+1000);assert.equal(after.mode,'upper');assert.equal(after.route,streak>=9?'world':'special');
+   assert.equal(after.trace.slice(before.trace).filter(e=>e.title==='WORLD RUSH 昇格'&&!e.preview).length,streak===9?1:0);
+   assert.deepEqual(errors,[]);rows.push({viewport,worldStreak:streak,ok:true});console.log('PASS WORLD ROUTE',JSON.stringify({viewport,streak,route:after.route}));
+  }
   await p.close();
  }
  }finally{await browser.close();fs.writeFileSync('freeze116-results.json',JSON.stringify(rows,null,2));}
- assert(rows.length===66&&rows.every(x=>x.ok),'standard reach reproduction failed; inspect STALL records');
+ assert(rows.length===72&&rows.every(x=>x.ok),'standard reach reproduction failed; inspect STALL records');
 })().catch(e=>{console.error(e);process.exitCode=1;});
