@@ -6,6 +6,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    const p=await b.newPage({viewport});const errors=[];p.on('pageerror',e=>errors.push(String(e)));
    await p.goto(process.env.SITE_URL,{waitUntil:'load'});await p.waitForFunction(()=>document.querySelector('.dg117'));
    await p.evaluate(()=>{$('sound').checked=false;$('voice').checked=false;$('music').checked=false;});
+   assert.equal(await p.evaluate(()=>document.querySelector('.dg117').dataset.dg117Glass),'ready','Molded glass art must actually render');
+   assert.equal(await p.evaluate(()=>document.querySelector('.dg117 .dg-mech').dataset.dg117Mechanics),'ready','Mechanical housing must actually initialize');
    const geometry=await p.evaluate(()=>{const lcd=$('lcd'),a=lcd.getBoundingClientRect(),c=$('playfield').getBoundingClientRect(),cab=document.querySelector('.dg117');return {embedded:lcd.parentElement===$('board')&&getComputedStyle(lcd).position==='absolute',x:(a.left-c.left)/c.width,y:(a.top-c.top)/c.height,w:a.width/c.width,h:a.height/c.height,ratio:c.width/c.height,overflow:document.documentElement.scrollWidth-innerWidth,lcdWidth:a.width,decor:[...cab.querySelectorAll('.dg117-crown,.dg117-side,.dg117-plinth')].every(e=>getComputedStyle(e).pointerEvents==='none'),housing:cab.querySelectorAll('.dg117-crown,.dg117-side,.dg117-plinth').length};});
    assert(geometry.embedded&&geometry.decor&&geometry.housing===4&&geometry.overflow<=2,JSON.stringify(geometry));
    for(const [k,v] of Object.entries({x:.18333,y:.1884,w:.63333,h:.4058,ratio:600/690}))assert(Math.abs(geometry[k]-v)<.015,JSON.stringify(geometry));
