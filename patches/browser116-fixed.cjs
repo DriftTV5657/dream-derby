@@ -82,12 +82,13 @@ const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('nod
   }
   // Exercise the actual consecutive-hit flow around the existing WORLD route threshold.
   await p.evaluate(()=>{
-   state.mode='upper';state.streak=7;rareLeft=0;
+   state.mode='upper';if(typeof worldTier==='function')state.world=false;state.streak=7;rareLeft=0;
    const styles=$('rushStyle09');styles.value=[...styles.options].find(o=>o.value!=='world').value;
    if(window.__original111Plan)DD111.plan=window.__original111Plan;
    window.__worldTest=()=>{
     const h=makeHold(),d=draw('upper',[0,(7-.5)/9,.5,.9]);
     h.results.upper={...d,reach:true};h.kinds.upper='normal';h.shapes.upper='shoe';h.revealed=true;
+    if(h.results.world){h.results.world={...d,next:'upper',reach:true};h.kinds.world='normal';h.shapes.world='shoe';}
     queue.push(h);paused=false;consume();
    };
   });
