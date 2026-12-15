@@ -1,0 +1,22 @@
+const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs');
+(async()=>{
+ const b=await chromium.launch({headless:true});const rows=[];
+ try{
+  for(const viewport of [{width:320,height:720},{width:390,height:844},{width:768,height:1024},{width:1440,height:900}]){
+   const p=await b.newPage({viewport});const errors=[];p.on('pageerror',e=>errors.push(String(e)));
+   await p.goto(process.env.SITE_URL,{waitUntil:'load'});await p.waitForFunction(()=>document.querySelector('.dg117'));
+   await p.evaluate(()=>{$('sound').checked=false;$('voice').checked=false;$('music').checked=false;});
+   const geometry=await p.evaluate(()=>{const lcd=$('lcd'),a=lcd.getBoundingClientRect(),c=$('playfield').getBoundingClientRect(),cab=document.querySelector('.dg117');return {embedded:lcd.parentElement===$('board')&&getComputedStyle(lcd).position==='absolute',x:(a.left-c.left)/c.width,y:(a.top-c.top)/c.height,w:a.width/c.width,h:a.height/c.height,ratio:c.width/c.height,overflow:document.documentElement.scrollWidth-innerWidth,lcdWidth:a.width,decor:[...cab.querySelectorAll('.dg117-crown,.dg117-side,.dg117-plinth')].every(e=>getComputedStyle(e).pointerEvents==='none'),housing:cab.querySelectorAll('.dg117-crown,.dg117-side,.dg117-plinth').length};});
+   assert(geometry.embedded&&geometry.decor&&geometry.housing===4&&geometry.overflow<=2,JSON.stringify(geometry));
+   for(const [k,v] of Object.entries({x:.18333,y:.1884,w:.63333,h:.4058,ratio:600/690}))assert(Math.abs(geometry[k]-v)<.015,JSON.stringify(geometry));
+   await p.locator('.dg117').screenshot({path:'cabinet117-'+viewport.width+'.png'});
+   for(const effect of ['drop','gate','shoe','rainbow']){
+    await p.locator('button[data-dg="'+effect+'"]').click();await p.waitForFunction(k=>DD116Info().kind===k,effect);
+    await p.waitForTimeout(380);await p.locator('.dg117').screenshot({path:'cabinet117-'+effect+'-'+viewport.width+'.png'});
+    await p.waitForFunction(()=>DD116Info().kind==='');
+   }
+   assert.deepEqual(errors,[]);rows.push({viewport,geometry,effects:4,errors});console.log(JSON.stringify(rows.at(-1)));await p.close();
+  }
+ }finally{await b.close();fs.writeFileSync('cabinet117-results.json',JSON.stringify(rows,null,2));}
+ assert.equal(rows.length,4);
+})().catch(e=>{console.error(e);process.exitCode=1;});
