@@ -176,16 +176,17 @@ lcd.append(mech);
  const reachPreview=document.createElement('button');reachPreview.type='button';reachPreview.id='dg116reachPreview';reachPreview.textContent='三段階リーチ 動作確認';settings.append(reachPreview);
  const reachPanel=document.createElement('div');reachPanel.id='dg116reachPanel';reachPanel.hidden=true;reachPanel.setAttribute('role','group');reachPanel.setAttribute('aria-label','参加型リーチのプレビュー');reachPanel.innerHTML='<div class="dg-reach-label" aria-live="polite"></div><progress max="100" value="0"></progress><button type="button" class="dg-reach-input">PUSH</button><button type="button" class="dg-reach-cancel">終了</button><small>演出確認専用・抽選なし</small>';lcd.append(reachPanel);
  const reachStyle=document.createElement('style');reachStyle.textContent='#dg116reachPanel{position:absolute;inset:8% 4% 23%;z-index:35;box-sizing:border-box;border:2px solid #ddba71;border-radius:8px;background:linear-gradient(135deg,#111b15,#493510);color:#fff3c8;display:grid;align-content:center;justify-items:center;gap:5px;padding:6px;text-align:center}#dg116reachPanel[hidden]{display:none}#dg116reachPanel progress{width:85%;accent-color:#e9b849}#dg116reachPanel button{touch-action:none;max-width:100%;padding:5px 14px}#dg116reachPanel .dg-reach-label{font-weight:bold;font-size:clamp(11px,4cqw,22px)}';document.head.append(reachStyle);
- const reachInput=reachPanel.querySelector('.dg-reach-input'),reachLabel=reachPanel.querySelector('.dg-reach-label'),reachMeter=reachPanel.querySelector('progress');let reachPhase=-1,reachTimer=null,reachTick=null,reachHeld=false,reachProgress=0,reachTrace=[],reachStarted=0;
+ const reachInput=reachPanel.querySelector('.dg-reach-input'),reachLabel=reachPanel.querySelector('.dg-reach-label'),reachMeter=reachPanel.querySelector('progress');let reachPhase=-1,reachTimer=null,reachTick=null,reachHeld=false,reachProgress=0,reachTrace=[],reachStarted=0,reachLive=false,reachDone=null,reachLiveTrace=[];
  const reachNames=['連打でゲートを開け！','長押しで蹄鉄を充填！','一撃 PUSH！'];const reachDuration=[2800,2800,2200];
- function stopReach(){clearTimeout(reachTimer);clearInterval(reachTick);reachTimer=reachTick=null;reachPhase=-1;reachHeld=false;reachPanel.hidden=true;}
+ function stopReach(){clearTimeout(reachTimer);clearInterval(reachTick);reachTimer=reachTick=null;reachPhase=-1;reachHeld=false;reachPanel.hidden=true;const done=reachDone;reachDone=null;reachLive=false;done?.();}
  function reachNext(){clearTimeout(reachTimer);clearInterval(reachTick);reachHeld=false;reachPhase++;reachProgress=0;reachMeter.value=0;
-  if(reachPhase>=3){stopReach();effect('gate',true);return;}
-  reachStarted=performance.now();reachTrace.push(reachPhase);if(reachTrace.length>90)reachTrace.shift();reachLabel.textContent=reachNames[reachPhase];reachInput.textContent=reachPhase===0?'連打 PUSH':reachPhase===1?'長押し PUSH':'一撃 PUSH';
-  reachTimer=setTimeout(reachNext,reachDuration[reachPhase]);reachTick=setInterval(()=>{if(!enabled.checked||document.hidden||busy||bonus||demoActive){stopReach();return;}if(reachPhase===1&&reachHeld)reachProgress=Math.min(100,reachProgress+5);reachMeter.value=reachProgress;},80);
+  if(reachPhase>=3){const live=reachLive;stopReach();effect('gate',!live);return;}
+  reachStarted=performance.now();if(reachLive){reachLiveTrace.push({spin:state.spins,phase:reachPhase,mode:state.mode});if(reachLiveTrace.length>120)reachLiveTrace.shift();}else reachTrace.push(reachPhase);if(reachTrace.length>90)reachTrace.shift();reachLabel.textContent=reachNames[reachPhase];reachInput.textContent=reachPhase===0?'連打 PUSH':reachPhase===1?'長押し PUSH':'一撃 PUSH';
+  reachTimer=setTimeout(reachNext,reachDuration[reachPhase]*(reachLive?Math.max(.3,Math.min(1,Number($('speed').value)||1)):1));reachTick=setInterval(()=>{if(!enabled.checked||document.hidden||bonus||demoActive||(!reachLive&&busy)){stopReach();return;}if(reachPhase===1&&reachHeld)reachProgress=Math.min(100,reachProgress+5);reachMeter.value=reachProgress;},80);
  }
- reachPreview.onclick=()=>{if(busy||bonus||demoActive||!enabled.checked||reduced())return;stopReach();reachPanel.hidden=false;reachNext();};
- reachInput.addEventListener('click',()=>{if(reachPhase===0){reachProgress=Math.min(100,reachProgress+14);reachMeter.value=reachProgress;pushFeedback(true);}else if(reachPhase===2){reachProgress=100;reachMeter.value=100;pushFeedback(true);}});
+ reachPreview.onclick=()=>{if(busy||bonus||demoActive||!enabled.checked||reduced())return;stopReach();reachPanel.querySelector('small').textContent='演出確認専用・抽選なし';reachPanel.hidden=false;reachNext();};
+ function liveReach(){if(!enabled.checked||reduced()||document.hidden||demoActive)return Promise.resolve();stopReach();return new Promise(resolve=>{reachDone=resolve;reachLive=true;reachPanel.querySelector('small').textContent='操作しなくても進行します';reachPanel.hidden=false;reachNext();});}
+ reachInput.addEventListener('click',()=>{if(reachPhase===0){reachProgress=Math.min(100,reachProgress+14);reachMeter.value=reachProgress;pushFeedback(!reachLive);}else if(reachPhase===2){reachProgress=100;reachMeter.value=100;pushFeedback(!reachLive);}});
  reachInput.addEventListener('pointerdown',e=>{if(reachPhase===1){reachHeld=true;try{reachInput.setPointerCapture(e.pointerId)}catch{}}});
  for(const event of ['pointerup','pointercancel','lostpointercapture','blur'])reachInput.addEventListener(event,()=>{reachHeld=false});
  reachInput.addEventListener('keydown',e=>{if(reachPhase===1&&[' ','Enter'].includes(e.key))reachHeld=true;});reachInput.addEventListener('keyup',()=>{reachHeld=false});
@@ -239,14 +240,14 @@ lcd.append(mech);
  const baseWanderRace=race;
  race=async function(n,hit,kind,plan,...rest){
   const route=wanderSpin===state.spins&&state.mode==='normal'&&!demoActive&&enabled.checked&&!reduced()?wanderRoute:null;
-  if(!Object.hasOwn(wanderReachInfo,route))return baseWanderRace.call(this,n,hit,kind,plan,...rest);
+  if(!Object.hasOwn(wanderReachInfo,route)){if(!demoActive&&state.mode==='normal'&&Number(plan?.level)>=4&&state.spins%3===0)await liveReach();return baseWanderRace.call(this,n,hit,kind,plan,...rest);}
   const info=wanderReachInfo[route],entry=stage10[route]?.[Math.floor(Math.max(0,state.spins-1)/3)%stage10[route].length],oldCue=musicCue09;
   wanderNote({event:'reach',route,spin:state.spins,hit:!!hit});
   try{
    musicCue09=info.cue;
    await shot10({shot:'land',bg:entry?.[2]??stageId,route,tag:'SPECIAL STAGE / REACH',title:info.title,sub:info.sub,n},1050);
   }finally{movieOff10();musicCue09=oldCue;}
-  return baseWanderRace.call(this,n,hit,info.title,plan,...rest);
+  await liveReach();return baseWanderRace.call(this,n,hit,info.title,plan,...rest);
  };
  // Bonus-only stage presentations: use the already resolved result, never a second lottery.
  const rareTitles={rain:['雨の決戦','雨雲を越えて、勝利の光'],sunset:['黄昏の競馬場','黄金の夕映え、栄光のゴール'],dawn:['夜明けの牧場','新しい朝、夢の始まり'],white:['白馬伝説','ミラクル、伝説の勝利']};
@@ -284,5 +285,5 @@ lcd.append(mech);
   previousMode=mode;previousHits=hits;if(gameTrace.length>120)gameTrace.splice(0,gameTrace.length-120);
  },100);
  sync();ambient();
- window.DD116Info=()=>({kind,enabled:enabled.checked,trace:trace.slice(),active:mech.classList.contains('on'),push:{count:pushCount,active:cab.hasAttribute('data-dg-push'),trace:pushTrace.slice()},gameTrace:gameTrace.slice(),wander:{route:wander?.route||null,remaining:wander?.remaining||0,trace:wanderTrace.slice()},special:{active:!specialOverlay.hidden,trace:specialTrace.slice()},reach:{phase:reachPhase,progress:reachProgress,trace:reachTrace.slice()},audio:{state:mechAudio?.state||'uninitialized',volume:Number(volume.value),nodes:audioNodes.length,trace:audioTrace.slice()}});
+ window.DD116Info=()=>({kind,enabled:enabled.checked,trace:trace.slice(),active:mech.classList.contains('on'),push:{count:pushCount,active:cab.hasAttribute('data-dg-push'),trace:pushTrace.slice()},gameTrace:gameTrace.slice(),wander:{route:wander?.route||null,remaining:wander?.remaining||0,trace:wanderTrace.slice()},special:{active:!specialOverlay.hidden,trace:specialTrace.slice()},reach:{phase:reachPhase,progress:reachProgress,trace:reachTrace.slice(),live:reachLive,liveTrace:reachLiveTrace.slice()},audio:{state:mechAudio?.state||'uninitialized',volume:Number(volume.value),nodes:audioNodes.length,trace:audioTrace.slice()}});
 })();
