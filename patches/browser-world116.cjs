@@ -51,7 +51,29 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
   await p.evaluate(()=>{state.mode='normal';state.world=false;const styles=$('rushStyle09');styles.value='world';chooseStage(false);update();});
   assert.equal(await p.evaluate(()=>worldTier()),false);
   assert.equal(await p.evaluate(()=>worldHoldKey(testHold(.94,6))),'normal');
-  assert.deepEqual(errors,[]);rows.push({viewport,promotion:true,precomputedHold:true,allSymbolContinuation:true,saveReload:true,missToTime:true,normalIsolated:true});
+  // Exercise the actual recovery UI, including a hold obtained before a reload.
+  p.on('dialog',d=>d.accept());
+  await p.evaluate(()=>{
+   paused=true;firing=false;busy=false;bonus=null;activeHold=null;physical=[];gateOpen=0;
+   state={mode:'upper',world:true,spins:151,hits:10,streak:10,balls:8500,timeLeft:0};
+   queue=[testHold(.94,6),testHold(.95,7)];
+   update();save();
+  });
+  await p.waitForFunction(()=>DD115RecoveryInfo().checkpoint?.spins===151);
+  const recoveryBefore=await p.evaluate(()=>JSON.stringify({state,queue,paidBalls,fired}));
+  await p.evaluate(()=>{busy=true;state.spins++;state.world=false;activeHold=queue.shift();});
+  const originalUrl=p.url();
+  await Promise.all([p.waitForURL(u=>u.href!==originalUrl&&u.searchParams.has('recover')),p.locator('#dd115Resume').click()]);
+  await p.waitForFunction(()=>typeof worldTier==='function'&&worldTier()&&state.spins===151&&paused);
+  assert.equal(await p.evaluate(()=>JSON.stringify({state,queue,paidBalls,fired})),recoveryBefore);
+  assert.equal(await p.evaluate(()=>worldHoldKey(queue[0])),'world');
+  assert.equal(await p.evaluate(()=>queue[0].results.world.hit),true);
+  assert.equal(await p.evaluate(()=>queue[1].results.world.hit),false);
+  const recoveredUrl=p.url();
+  await Promise.all([p.waitForURL(u=>u.href!==recoveredUrl&&u.searchParams.has('recover')),p.locator('#dd115Reset').click()]);
+  await p.waitForFunction(()=>state.mode==='normal'&&state.spins===0&&!worldTier());
+  assert.equal(await p.evaluate(()=>queue.length),0);
+  assert.deepEqual(errors,[]);rows.push({viewport,promotion:true,precomputedHold:true,allSymbolContinuation:true,saveReload:true,missToTime:true,normalIsolated:true,recoveryWithWorldHolds:true,reset:true});
   await p.close();
  }
  }finally{await browser.close();fs.writeFileSync('world116-results.json',JSON.stringify(rows,null,2));}
