@@ -290,11 +290,20 @@ lcd.append(mech);
   }
   return baseBonus.call(this,total,d,...rest);
  };
+ // A genuine transition into the existing world route, not a new lottery tier.
+ function worldPromotion(old,next,streak,style){
+  if(next!=='upper'||style==='world'||streak<9)return false;
+  return old==='rush'||(old==='upper'&&streak===9);
+ }
  const baseEntry=entry10;
  entry10=async function(n,next,old,...rest){
   const p=pendingEntry;pendingEntry=null;
   if(!demoActive&&old==='normal'&&p?.next===next){await specialCard(p.theme==='sudden'?'sudden':p.theme,'RUSH 突入',next==='upper'?'ドリームRUSHへ':'通常RUSHへ',next==='upper'?'dream':'sudden');}
-  if(!demoActive&&old==='rush'&&next==='upper'&&route10(next)==='world')await specialCard('world','WORLD DREAM RUSH','世界への挑戦','dream');
+  if(!demoActive&&worldPromotion(old,next,state.streak,$('rushStyle09').value)){
+   await specialCard('world','WORLD RUSH 昇格','世界への挑戦状 / 海外遠征へ','dream');
+  }else if(!demoActive&&old==='rush'&&next==='upper'&&route10(next)==='world'){
+   await specialCard('world','WORLD DREAM RUSH','世界への挑戦','dream');
+  }
   return baseEntry.call(this,n,next,old,...rest);
  };
  const specialPreview=document.createElement('div');
@@ -308,5 +317,5 @@ lcd.append(mech);
   previousMode=mode;previousHits=hits;if(gameTrace.length>120)gameTrace.splice(0,gameTrace.length-120);
  },100);
  sync();ambient();
- window.DD116Info=()=>({kind,enabled:enabled.checked,trace:trace.slice(),active:mech.classList.contains('on'),push:{count:pushCount,active:cab.hasAttribute('data-dg-push'),trace:pushTrace.slice()},gameTrace:gameTrace.slice(),wander:{route:wander?.route||null,remaining:wander?.remaining||0,trace:wanderTrace.slice()},special:{active:!specialOverlay.hidden,trace:specialTrace.slice()},reach:{phase:reachPhase,progress:reachProgress,trace:reachTrace.slice(),live:reachLive,liveTrace:reachLiveTrace.slice()},audio:{state:mechAudio?.state||'uninitialized',volume:Number(volume.value),nodes:audioNodes.length,trace:audioTrace.slice()}});
+ window.DD116Info=()=>({kind,enabled:enabled.checked,trace:trace.slice(),active:mech.classList.contains('on'),push:{count:pushCount,active:cab.hasAttribute('data-dg-push'),trace:pushTrace.slice()},gameTrace:gameTrace.slice(),world:{route:route10(state.mode),promotionEligible:worldPromotion('upper','upper',state.streak,$('rushStyle09').value)},wander:{route:wander?.route||null,remaining:wander?.remaining||0,trace:wanderTrace.slice()},special:{active:!specialOverlay.hidden,trace:specialTrace.slice()},reach:{phase:reachPhase,progress:reachProgress,trace:reachTrace.slice(),live:reachLive,liveTrace:reachLiveTrace.slice()},audio:{state:mechAudio?.state||'uninitialized',volume:Number(volume.value),nodes:audioNodes.length,trace:audioTrace.slice()}});
 })();
