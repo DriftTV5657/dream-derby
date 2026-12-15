@@ -8,9 +8,11 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await p.evaluate(()=>{$('sound').checked=false;$('voice').checked=false;$('music').checked=false;});
    const baseline=await p.evaluate(()=>JSON.stringify({state,fired,paidBalls,queue:queue.length}));
    const dims=await p.evaluate(()=>{const a=$('lcd').getBoundingClientRect(),h=document.querySelector('.lcdholdbar').getBoundingClientRect();return {width:a.width,height:a.height,hold:h.height,overflow:document.documentElement.scrollWidth-innerWidth}});
-   assert(dims.width>=(viewport.width===320?275:viewport.width===390?345:380),JSON.stringify(dims));
+   assert(dims.width>=(viewport.width===320?170:viewport.width===390?210:380),JSON.stringify(dims));
    assert(dims.overflow<=2,JSON.stringify({viewport,dims,overflowing:await p.evaluate(()=>[...document.querySelectorAll('body *')].filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.right>innerWidth+2&&getComputedStyle(e).position!=='absolute'}).slice(0,12).map(e=>[e.tagName,e.id,String(e.className),Math.round(e.getBoundingClientRect().right)]))}));
-   if(viewport.width<=390)assert(await p.evaluate(()=>$('lcd').getBoundingClientRect().bottom<=$('playfield').getBoundingClientRect().top+1),'LCD must be above board');
+   const placement=await p.evaluate(()=>{const l=$('lcd').getBoundingClientRect(),c=$('playfield').getBoundingClientRect(),b=$('board');return {embedded:$('lcd').parentElement===b&&getComputedStyle($('lcd')).position==='absolute',x:(l.left-c.left)/c.width,y:(l.top-c.top)/c.height,w:l.width/c.width,h:l.height/c.height,inside:l.left>=c.left&&l.right<=c.right&&l.top>=c.top&&l.bottom<=c.bottom,boardRatio:c.width/c.height};});
+   assert(placement.embedded&&placement.inside,JSON.stringify(placement));
+   for(const [k,expected] of Object.entries({x:.1833,y:.1884,w:.6334,h:.4058,boardRatio:600/690}))assert(Math.abs(placement[k]-expected)<.015,JSON.stringify(placement));
    assert(await p.evaluate(()=>!document.querySelector('.dg-mech').classList.contains('on')));
    await p.screenshot({path:'dream-gate-'+viewport.width+'.png',fullPage:true});
    for(const k of ['drop','gate','shoe','frame','sudden','rainbow','rush','dream']){
