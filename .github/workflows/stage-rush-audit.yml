@@ -24,7 +24,7 @@ jobs:
           import zipfile,re
           with zipfile.ZipFile('/tmp/base.zip') as z:
               s=z.read('index.html').decode()
-          for name in ['route10','profileFor10','play','consume','showRare','advanceStage','draw','entry10','waitPush','waitPush09','dd110Spin','startBonus']:
+          for name in ['makeHold','revealHold','update','save','route10','profileFor10','play','consume','showRare','advanceStage','draw','entry10','waitPush','waitPush09','dd110Spin','startBonus']:
               print('===',name,'===')
               matches=list(re.finditer(r'(?:async\s+)?function\s+'+re.escape(name)+r'\s*\(',s))
               if not matches: print('No declaration found')
@@ -33,7 +33,7 @@ jobs:
                   boundary=re.search(r'(?:async\s+)?function\s+\w+\s*\(',chunk[len(m.group()):])
                   if boundary: chunk=chunk[:len(m.group())+boundary.start()]
                   print(chunk[:5000])
-          for pattern in [r'rareData\s*=',r'route10\s*=',r'rareIndex\s*=',r'zone\s*=',r'route\s*[:=]\s*[\x27\x22]world',r'modeName\s*=']:
+          for pattern in [r'function\s+makeHold',r'\.results\[state\.mode\]',r'\.kinds\[state\.mode\]',r'\.shapes\[state\.mode\]',r'rareData\s*=',r'route10\s*=',r'rareIndex\s*=',r'zone\s*=',r'route\s*[:=]\s*[\x27\x22]world',r'modeName\s*=']:
               print('=== references',pattern,'===')
               for m in list(re.finditer(pattern,s))[:25]:
                   print(s[max(0,m.start()-100):m.end()+300].replace('\n',' '))
