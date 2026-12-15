@@ -234,6 +234,20 @@ lcd.append(mech);
   return result;
  };
  enabled.addEventListener('change',()=>{if(!enabled.checked&&wander){endWander('disabled');wanderRoute=null;if(state.mode==='normal'&&!lcd.dataset.rare){$('bg').style.backgroundImage="url('"+B[stageId]+"')";$('stage').textContent=stages[stageId]+'ステージ';}}});
+ // Route-specific cinematic lead-in for real normal-mode reaches during a detour.
+ const wanderReachInfo={rush:{title:'国内G1 招待競走',sub:'夢の舞台へ、最後の直線',cue:'battle10'},special:{title:'白馬伝説リーチ',sub:'静寂を破る白い影',cue:'specialBattle10'},world:{title:'世界遠征リーチ',sub:'国境を越えた挑戦',cue:'world10'}};
+ const baseWanderRace=race;
+ race=async function(n,hit,kind,plan,...rest){
+  const route=wanderSpin===state.spins&&state.mode==='normal'&&!demoActive&&enabled.checked&&!reduced()?wanderRoute:null;
+  if(!Object.hasOwn(wanderReachInfo,route))return baseWanderRace.call(this,n,hit,kind,plan,...rest);
+  const info=wanderReachInfo[route],entry=stage10[route]?.[Math.floor(Math.max(0,state.spins-1)/3)%stage10[route].length],oldCue=musicCue09;
+  wanderNote({event:'reach',route,spin:state.spins,hit:!!hit});
+  try{
+   musicCue09=info.cue;
+   await shot10({shot:'land',bg:entry?.[2]??stageId,route,tag:'SPECIAL STAGE / REACH',title:info.title,sub:info.sub,n},1050);
+  }finally{movieOff10();musicCue09=oldCue;}
+  return baseWanderRace.call(this,n,hit,info.title,plan,...rest);
+ };
  // Bonus-only stage presentations: use the already resolved result, never a second lottery.
  const rareTitles={rain:['雨の決戦','雨雲を越えて、勝利の光'],sunset:['黄昏の競馬場','黄金の夕映え、栄光のゴール'],dawn:['夜明けの牧場','新しい朝、夢の始まり'],white:['白馬伝説','ミラクル、伝説の勝利']};
  const specialOverlay=document.createElement('div');specialOverlay.className='dg-special-entry';specialOverlay.hidden=true;specialOverlay.setAttribute('aria-hidden','true');specialOverlay.innerHTML='<strong></strong><span></span>';lcd.append(specialOverlay);
