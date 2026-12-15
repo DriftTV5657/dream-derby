@@ -31,13 +31,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          for id in 48459618915 48229748647 48117788928 48114545282 48103296993 48094036965 48081935014; do
+          for id in 49482332572 48459618915 48229748647 48117788928 48114545282 48103296993 48094036965 48081935014; do
             gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" > "/tmp/run-$id.json"
             gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/artifacts" > "/tmp/artifacts-$id.json"
           done
           python3 - <<'PY'
           import os,json,re
           candidates=[
+              (49482332572,'17ce6ce1e7fd9911b4749db3d57b852c7a056d0a','world116-focused-candidate','1.16'),
               (48459618915,'6e6d60d7114642bfb6aceef297105ec1ccae3d90','music115-candidate','1.15'),
               (48229748647,'c83aec82677ec6209962964c58e052e33f17e1e4','freeze116-candidate','1.14.2'),
               (48117788928,'1ee8ff0c8e907f32afa955465956f5e727478206','recovery115-candidate','1.14.1'),
@@ -58,6 +59,8 @@ jobs:
                       continue
                   a=[a for a in json.load(open(f'/tmp/artifacts-{run}.json'))['artifacts'] if a['name']==name and not a['expired']]
                   assert len(a)==1 and re.fullmatch(r'sha256:[0-9a-f]{64}',a[0]['digest'])
+                  if version=='1.16':
+                      assert a[0]['id']==16850698946 and a[0]['digest']=='sha256:46f26f20ae70f0a79d08b34e9d43e8128ca2a9a858b430af6c215f45c12475ff'
                   f.write('ready=true\nartifact='+str(a[0]['id'])+'\ndigest='+a[0]['digest'][7:]+'\nversion='+version+'\nrun='+str(run)+'\n')
                   break
               else:
@@ -90,7 +93,7 @@ jobs:
           test -s site/reach110.js
           test -f site/.nojekyll
           test -s site/NEMO-CREDIT.txt
-          if [ "$VERSION" = '1.11.1' ] || [ "$VERSION" = '1.13' ] || [ "$VERSION" = '1.14' ] || [ "$VERSION" = '1.14.1' ] || [ "$VERSION" = '1.14.2' ] || [ "$VERSION" = '1.15' ]; then
+          if [ "$VERSION" = '1.11.1' ] || [ "$VERSION" = '1.13' ] || [ "$VERSION" = '1.14' ] || [ "$VERSION" = '1.14.1' ] || [ "$VERSION" = '1.14.2' ] || [ "$VERSION" = '1.15' ] || [ "$VERSION" = '1.16' ]; then
             test -s site/assets/theme16_new_song.ogg
             test -s site/assets/opening16_new_song.webm
             grep -Fq 'VOICEVOX:春日部つむぎ' site/SONG-CREDIT.txt
@@ -100,7 +103,7 @@ jobs:
             test ! -e site/assets/theme16_new_song.ogg
             test ! -e site/assets/opening16_new_song.webm
           fi
-          if [ "$VERSION" = '1.13' ] || [ "$VERSION" = '1.14' ] || [ "$VERSION" = '1.14.1' ] || [ "$VERSION" = '1.14.2' ] || [ "$VERSION" = '1.15' ]; then
+          if [ "$VERSION" = '1.13' ] || [ "$VERSION" = '1.14' ] || [ "$VERSION" = '1.14.1' ] || [ "$VERSION" = '1.14.2' ] || [ "$VERSION" = '1.15' ] || [ "$VERSION" = '1.16' ]; then
             test -s site/rush113.js
             test -s site/dialogue112.js
             grep -Fq 'INSTANT_777_RATE=0.005' site/rush113.js
@@ -110,7 +113,7 @@ jobs:
             done
             rm -f site/candidate.json
           fi
-          if [ "$VERSION" = '1.14' ] || [ "$VERSION" = '1.14.1' ] || [ "$VERSION" = '1.14.2' ] || [ "$VERSION" = '1.15' ]; then
+          if [ "$VERSION" = '1.14' ] || [ "$VERSION" = '1.14.1' ] || [ "$VERSION" = '1.14.2' ] || [ "$VERSION" = '1.15' ] || [ "$VERSION" = '1.16' ]; then
             test -s site/CHARACTER-SONG-LYRICS.txt
             grep -Fq 'VOICEVOX:春日部つむぎ' site/CHARACTER-SONG-CREDIT.txt
             grep -Fq 'VOICEVOX:波音リツ' site/CHARACTER-SONG-CREDIT.txt
@@ -127,7 +130,7 @@ jobs:
               assert hashlib.sha256(f.read_bytes()).hexdigest()==r['sha256']
           PY
           fi
-          if [ "$VERSION" = '1.14.1' ] || [ "$VERSION" = '1.14.2' ] || [ "$VERSION" = '1.15' ]; then
+          if [ "$VERSION" = '1.14.1' ] || [ "$VERSION" = '1.14.2' ] || [ "$VERSION" = '1.15' ] || [ "$VERSION" = '1.16' ]; then
             test -s site/recovery115.js
             grep -Fq 'recovery115.js' site/index.html
             grep -Fq 'dd115Reset' site/recovery115.js
@@ -139,8 +142,17 @@ jobs:
             grep -Fq "安定性修正版 v1.14.2" site/index.html
             grep -Fq "localStorage.removeItem('dd-v03')" site/recovery115.js
           fi
-          if [ "$VERSION" = '1.15' ]; then
-            grep -Fq 'キャラクター選択・新楽曲 v1.15' site/index.html
+          if [ "$VERSION" = '1.15' ] || [ "$VERSION" = '1.16' ]; then
+            if [ "$VERSION" = '1.16' ]; then
+              grep -Fq 'DREAM GATE 筐体刷新 v1.16' site/index.html
+              test -s site/cabinet116.js
+              test -s site/world116-rules.js
+              grep -Fq 'world116-rules.js' site/index.html
+              grep -Fq 'worldTier()' site/index.html
+              node site/world116-rules.js
+            else
+              grep -Fq 'キャラクター選択・新楽曲 v1.15' site/index.html
+            fi
             grep -Fq "o={...o,route:o.route??'normal'}" site/index.html
             grep -Fq 'DD115SelectInfo' site/rush113.js
             grep -Fq 'VOICEVOX:波音リツ' site/MUSIC115-CREDIT.txt
@@ -192,6 +204,8 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.approved.outputs.version == '1.16' && '17ce6ce1e7fd9911b4749db3d57b852c7a056d0a' || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -211,6 +225,13 @@ jobs:
           SITE_URL: https://drifttv5657.github.io/dream-derby/
         run: |
           set -eu
+          if [ "${{ needs.approved.outputs.version }}" = '1.16' ]; then
+            node patches/browser-world116.cjs
+            node patches/browser-cabinet116.cjs
+            python3 patches/music115-tests.py
+            node patches/browser115.cjs
+            exit 0
+          fi
           if [ "${{ needs.approved.outputs.version }}" = '1.15' ]; then
             python3 patches/music115-tests.py
             node patches/browser110-music115.cjs
@@ -252,4 +273,6 @@ jobs:
             rush114-results.json
             recovery115-results.json
             select115-results.json
+            world116-results.json
+            cabinet116-results.json
           if-no-files-found: ignore
