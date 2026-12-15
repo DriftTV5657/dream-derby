@@ -39,6 +39,7 @@ const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('nod
    window.__kingTest=(hit,n,seed,rare=-1,sudden=false,detour=-1)=>{
      // Only cosmetic randomness is deterministic in this isolated browser.
      let x=seed>>>0;Math.random=()=>{x=(Math.imul(x,1664525)+1013904223)>>>0;return x/4294967296;};
+     const originalPlan=window.__original111Plan||(window.__original111Plan=DD111.plan);DD111.plan=(ticket,level,...args)=>{const p=originalPlan(ticket,level,...args);return (rare>=0||detour>=0)?{...p,revival:!!ticket.hit}:p;};
      const h=makeHold(),d=draw('normal',[hit?0:.9999,(n-.5)/9,sudden?0:.5,.9]);
      h.results.normal={...d,reach:true};h.kinds.normal='normal';h.shapes.normal='shoe';h.revealed=true;
      state.mode='normal';if(rare>=0){rareLeft=1;rareIndex=rare;}queue.push(h);paused=false;if(detour>=0){const enabled=$('dg116enabled');enabled.checked=false;enabled.dispatchEvent(new Event('change'));enabled.checked=true;enabled.dispatchEvent(new Event('change'));rareLeft=0;stageAge=7;const old=crypto.getRandomValues,random=Math.random;const values=[0,(detour+.1)/3,.9];crypto.getRandomValues=a=>{a[0]=Math.floor((values.shift()??.9)*4294967296);return a;};Math.random=()=>.5;try{consume()}finally{crypto.getRandomValues=old;Math.random=random}}else consume();
@@ -48,7 +49,7 @@ const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('nod
   });
   console.log('CONFIG',JSON.stringify({viewport,config}));
   await p.locator('#leftPower').click();
-  const cases=[[false,6,1],[false,6,2],[false,6,3],[true,6,4],...Array.from({length:9},(_,i)=>[false,i+1,100+i]),...Array.from({length:8},(_,i)=>[true,[1,2,3,4,5,7,8,9][i],200+i]),...Array.from({length:4},(_,i)=>[true,6,300+i,i,false]),[false,6,310,0,false],[true,7,311,-1,true],...Array.from({length:3},(_,i)=>[false,6,320+i,-1,false,i])];
+  const cases=[[false,6,1],[false,6,2],[false,6,3],[true,6,4],...Array.from({length:9},(_,i)=>[false,i+1,100+i]),...Array.from({length:8},(_,i)=>[true,[1,2,3,4,5,7,8,9][i],200+i]),...Array.from({length:4},(_,i)=>[true,6,300+i,i,false]),[false,6,310,0,false],[true,7,311,-1,true],...Array.from({length:3},(_,i)=>[false,6,320+i,-1,false,i]),...Array.from({length:3},(_,i)=>[true,6,330+i,-1,false,i])];
   for(const [hit,n,seed,rare=-1,sudden=false,detour=-1] of cases){
    const before=await p.evaluate(()=>({hits:state.hits,spins:state.spins,paid:paidBalls,attacker:attackerHits,cabinetEvents:DD116Info().gameTrace.length,specialCount:DD116Info().special.trace.length,wanderCount:DD116Info().wander.trace.length}));
    await p.evaluate(args=>__kingTest(...args),[hit,n,seed,rare,sudden,detour]);
@@ -63,10 +64,10 @@ const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('nod
 
     const after=await p.evaluate(()=>({paid:paidBalls,attacker:attackerHits,special:DD116Info().special.trace}));
     const newSpecial=after.special.slice(before.specialCount);
-    if(rare>=0&&hit){const theme=['rain','sunset','dawn','white'][rare];assert(newSpecial.some(e=>e.theme===theme&&e.title.endsWith(' BONUS')&&!e.preview));assert(newSpecial.some(e=>e.theme===theme&&e.title==='RUSH 突入'&&!e.preview));}
+    if(rare>=0&&hit){const theme=['rain','sunset','dawn','white'][rare];assert(newSpecial.some(e=>e.title===['雨上がりの逆転','黄昏の逆転劇','夜明けの奇跡','白馬の導き'][rare]&&!e.preview));assert(newSpecial.some(e=>e.theme===theme&&e.title.endsWith(' BONUS')&&!e.preview));assert(newSpecial.some(e=>e.theme===theme&&e.title==='RUSH 突入'&&!e.preview));}
     if(!hit)assert.equal(newSpecial.length,0);
     if(sudden)assert(newSpecial.some(e=>e.theme==='sudden'&&e.title==='RUSH 突入'&&!e.preview));
-    if(detour>=0){const route=['rush','special','world'][detour],events=await p.evaluate(()=>DD116Info().wander.trace);assert(events.slice(before.wanderCount).some(e=>e.event==='reach'&&e.route===route&&e.hit===false));assert.equal(snap.mode,'normal');const live=await p.evaluate(spin=>DD116Info().reach.liveTrace.filter(e=>e.spin===spin).map(e=>e.phase),snap.spins);assert.deepEqual(live,[0,1,2]);assert.equal(await p.evaluate(()=>DD116Info().reach.live),false);}
+    if(detour>=0){const route=['rush','special','world'][detour],events=await p.evaluate(()=>DD116Info().wander.trace);assert(events.slice(before.wanderCount).some(e=>e.event==='reach'&&e.route===route&&e.hit===hit));assert.equal(snap.mode,hit?'rush':'normal');if(hit){assert(events.slice(before.wanderCount).some(e=>e.event==='revival'&&e.route===route));assert(newSpecial.some(e=>e.title===['夢の舞台へ、再び','伝説は終わらない','世界を駆ける逆転劇'][detour]&&!e.preview));}const live=await p.evaluate(spin=>DD116Info().reach.liveTrace.filter(e=>e.spin===spin).map(e=>e.phase),snap.spins);assert.deepEqual(live,[0,1,2]);assert.equal(await p.evaluate(()=>DD116Info().reach.live),false);}
     assert.equal(after.paid-before.paid,hit?1000:0);assert.equal(after.attacker-before.attacker,hit?100:0);
     assert.deepEqual(errors,[]);
     console.log('PASS STANDARD REACH',JSON.stringify({viewport,n,hit,seed,snap}));
@@ -82,5 +83,5 @@ const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('nod
   await p.close();
  }
  }finally{await browser.close();fs.writeFileSync('freeze116-results.json',JSON.stringify(rows,null,2));}
- assert(rows.length===60&&rows.every(x=>x.ok),'standard reach reproduction failed; inspect STALL records');
+ assert(rows.length===66&&rows.every(x=>x.ok),'standard reach reproduction failed; inspect STALL records');
 })().catch(e=>{console.error(e);process.exitCode=1;});
