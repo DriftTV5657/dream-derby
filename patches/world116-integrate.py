@@ -25,9 +25,24 @@ assert n>=8,n
 replace("roundOrigin10=oldMode;state.mode=d.next;",
 "roundOrigin10=oldMode;state.world=worldPromotion({old:oldMode,next:d.next,streak:state.streak,active:worldTier()});state.mode=d.next;")
 replace("state.mode='time';state.timeLeft=100;zone='time';",
-"state.world=false;state.mode='time';state.timeLeft=100;zone='time';")
+"if(worldTier())await worldExit116();state.world=false;state.mode='time';state.timeLeft=100;zone='time';")
 replace("function route10(mode){if(mode==='time')return 'time';",
 "function route10(mode){if(mode==='upper'&&worldTier())return 'world';if(mode==='time')return 'time';")
+# WORLD ending uses the existing overseas artwork/music, with a distinct title.
+replace("async function play(d,demo=false,kind='G1 最終直線リーチ'){",
+"""let worldExitCount116=0;
+window.DD116WorldExitInfo=()=>({count:worldExitCount116});
+async function worldExit116(){
+ worldExitCount116++;
+ if(document.hidden||matchMedia('(prefers-reduced-motion: reduce)').matches||$('custom09').value==='simple'||$('dg116enabled')?.checked===false)return;
+ const previousCue=musicCue09,p=profileFor10('upper');
+ try{
+  musicCue09='world10';
+  await shot10({shot:'land',bg:p?.bg??4,route:'world',tag:'WORLD RUSH END',title:'世界への旅、フィナーレ',sub:'連チャン '+state.streak+' 回 / チャンスタイム100回へ'},1600);
+ }catch(e){console.warn('WORLD ending presentation skipped',e);}
+ finally{movieOff10();musicCue09=previousCue;}
+}
+async function play(d,demo=false,kind='G1 最終直線リーチ'){""")
 # Retain the old upper mode identifier for legacy ball physics and recovery validation.
 # Extra state.world and precomputed world results are serialized by existing JSON save/recovery.
 replace("tag=next==='upper'?'SPECIAL RUSH':'DREAM RUSH';musicCue09=",
