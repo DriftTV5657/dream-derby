@@ -8,6 +8,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await p.evaluate(()=>{$('sound').checked=false;$('voice').checked=false;$('music').checked=false;});
    assert.equal(await p.evaluate(()=>document.querySelector('.dg117').dataset.dg117Glass),'ready','Molded glass art must actually render');
    assert.equal(await p.evaluate(()=>document.querySelector('.dg117 .dg-mech').dataset.dg117Mechanics),'ready','Mechanical housing must actually initialize');
+   assert.equal(await p.evaluate(()=>document.querySelectorAll('.dg117-lightglass path').length),22);
+   assert.equal(await p.evaluate(()=>getComputedStyle(document.querySelector('.dg117-lightglass')).pointerEvents),'none');
    const geometry=await p.evaluate(()=>{const lcd=$('lcd'),a=lcd.getBoundingClientRect(),c=$('playfield').getBoundingClientRect(),cab=document.querySelector('.dg117');return {embedded:lcd.parentElement===$('board')&&getComputedStyle(lcd).position==='absolute',x:(a.left-c.left)/c.width,y:(a.top-c.top)/c.height,w:a.width/c.width,h:a.height/c.height,ratio:c.width/c.height,overflow:document.documentElement.scrollWidth-innerWidth,lcdWidth:a.width,decor:[...cab.querySelectorAll('.dg117-crown,.dg117-side,.dg117-plinth')].every(e=>getComputedStyle(e).pointerEvents==='none'),housing:cab.querySelectorAll('.dg117-crown,.dg117-side,.dg117-plinth').length};});
    assert(geometry.embedded&&geometry.decor&&geometry.housing===4&&geometry.overflow<=2,JSON.stringify(geometry));
    for(const [k,v] of Object.entries({x:.18333,y:.1884,w:.63333,h:.4058,ratio:600/690}))assert(Math.abs(geometry[k]-v)<.015,JSON.stringify(geometry));
@@ -15,7 +17,9 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await p.locator('.dg117').screenshot({path:'cabinet117-'+viewport.width+'.png'});
    for(const effect of ['drop','gate','shoe','rainbow']){
     await p.locator('button[data-dg="'+effect+'"]').click();await p.waitForFunction(k=>DD116Info().kind===k,effect);
-    await p.waitForTimeout(380);await p.locator('.dg117').screenshot({path:'cabinet117-'+effect+'-'+viewport.width+'.png'});
+    await p.waitForTimeout(380);
+    assert(await p.evaluate(()=>Number(getComputedStyle(document.querySelector('.dg117-lightglass path')).opacity)>.7),'Board lenses must illuminate with mechanical effect');
+    if(effect==='rainbow')assert(await p.evaluate(()=>new Set([...document.querySelectorAll('.dg117-lightglass path')].map(p=>getComputedStyle(p).fill)).size>3),'Rainbow lens segments need multiple colors');await p.locator('.dg117').screenshot({path:'cabinet117-'+effect+'-'+viewport.width+'.png'});
     await p.waitForFunction(()=>DD116Info().kind==='');
    }
    assert.deepEqual(errors,[]);rows.push({viewport,geometry,effects:4,errors});console.log(JSON.stringify(rows.at(-1)));await p.close();
