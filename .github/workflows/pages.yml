@@ -189,6 +189,59 @@ jobs:
           assert len(paths)==len(set(paths))==455
           (p/'release.json').write_text(json.dumps({'version':os.environ['VERSION'],'validated_run':int(os.environ['RUN']),'artifact_id':int(os.environ['ARTIFACT']),'sha256':os.environ['DIGEST']})+'\n')
           PY
+      - name: Checkout exact LCD alignment correction and updated tests
+        if: ${{ needs.approved.outputs.version == '1.16' }}
+        uses: actions/checkout@v4
+        with:
+          ref: 90eb466d847e4b1cf32292397417464451c4dac5
+          path: lcd-fix-source
+      - name: Verify and apply CSS-only LCD alignment correction
+        if: ${{ needs.approved.outputs.version == '1.16' }}
+        run: |
+          set -eu
+          echo 'a208e7ba5260176c129487b03f9b7ab83656c357ccbc427148cd6ab3efb10b48  site/cabinet116.js' | sha256sum -c -
+          python3 - <<'PY'
+          from pathlib import Path
+          import re, json, hashlib
+          target=Path('site/cabinet116.js')
+          old=target.read_text()
+          new=Path('lcd-fix-source/patches/cabinet116.js').read_text()
+          def normalize(s):
+              s=re.sub(r' /\* (?:On small screens put the LCD|Keep the LCD physically embedded).*?\*/',' LCD_COMMENT',s,flags=re.S)
+              s=re.sub(r' \.dg116 \.board\{display:(?:flex|block);.*?\n \.dg116 \.board \.lcd\{[^}]+\}(?:\n \.dg116 \.board \.lcdtop\{padding:2px 3px;gap:2px\})?', ' LCD_GEOMETRY',s,flags=re.S)
+              return s
+          assert normalize(old)==normalize(new),'Unexpected change outside LCD geometry'
+          target.write_text(new)
+          release=Path('site/release.json')
+          meta=json.loads(release.read_text())
+          meta['layout_hotfix']='90eb466d847e4b1cf32292397417464451c4dac5'
+          meta['cabinet_sha256']=hashlib.sha256(target.read_bytes()).hexdigest()
+          release.write_text(json.dumps(meta)+'\n')
+          PY
+      - uses: actions/setup-node@v4
+        if: ${{ needs.approved.outputs.version == '1.16' }}
+        with:
+          node-version: '22'
+      - name: Pre-deploy browser validation of physical cabinet alignment
+        if: ${{ needs.approved.outputs.version == '1.16' }}
+        working-directory: lcd-fix-source
+        run: |
+          set -eu
+          npm install --no-save --ignore-scripts playwright@1.56.1
+          npx playwright install chromium
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory ../site >/tmp/lcd-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8765/ -o /dev/null
+          SITE_URL=http://127.0.0.1:8765/ node patches/browser-cabinet116.cjs
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() && needs.approved.outputs.version == '1.16' }}
+        with:
+          name: embedded-lcd-layout-qa
+          path: |
+            lcd-fix-source/*.png
+            lcd-fix-source/*results.json
+          if-no-files-found: ignore
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
@@ -205,7 +258,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.approved.outputs.version == '1.16' && '17ce6ce1e7fd9911b4749db3d57b852c7a056d0a' || github.sha }}
+          ref: ${{ needs.approved.outputs.version == '1.16' && '90eb466d847e4b1cf32292397417464451c4dac5' || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
