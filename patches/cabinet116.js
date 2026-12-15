@@ -256,6 +256,29 @@ lcd.append(mech);
  let specialTrace=[],pendingEntry=null;
  function rememberSpecial(event){specialTrace.push(event);if(specialTrace.length>120)specialTrace.shift();}
  async function specialCard(theme,title,sub,fx,preview=false){if(!enabled.checked||reduced()||document.hidden)return;specialOverlay.dataset.theme=theme;specialOverlay.querySelector('strong').textContent=title;specialOverlay.querySelector('span').textContent=sub;specialOverlay.hidden=false;effect(fx,preview);rememberSpecial({theme,title,preview});try{await sleep(1300)}finally{specialOverlay.hidden=true;}}
+ // Extend the existing hit-only replay branch, rather than creating another result or lottery.
+ const revivalScenes={
+  rain:['rain','雨上がりの逆転','雨煙の向こうから、もう一度'],
+  sunset:['sunset','黄昏の逆転劇','夕陽に浮かぶ最後の一完歩'],
+  dawn:['dawn','夜明けの奇跡','新たな光がゴールを照らす'],
+  white:['white','白馬の導き','ミラクル、再び'],
+  rush:['sunset','夢の舞台へ、再び','国内G1・最後の追い込み'],
+  special:['white','伝説は終わらない','白馬の奇跡'],
+  world:['world','世界を駆ける逆転劇','海外遠征・最後の逆襲']
+ };
+ const baseReplayShot=shot10;
+ shot10=async function(spec,...args){
+  const key=state.mode==='normal'&&!demoActive&&busy?(lcd.dataset.rare||(wanderSpin===state.spins?wanderRoute:null)):null;
+  const rev=Object.hasOwn(revivalScenes,key)&&spec?.tag==='RACE REPLAY'&&spec?.title==='届かなかったか…'?revivalScenes[key]:null;
+  if(!rev)return baseReplayShot.call(this,spec,...args);
+  const result=await baseReplayShot.call(this,{...spec,sub:'特別ステージ / 判定映像を確認'},...args);
+  if(enabled.checked&&!reduced()&&!document.hidden){
+   movieOff10();
+   await specialCard(rev[0],rev[1],rev[2],'shoe');
+   if(wanderSpin===state.spins&&wanderRoute===key)wanderNote({event:'revival',route:key,spin:state.spins});
+  }
+  return result;
+ };
  const baseBonus=startBonus;
  startBonus=async function(total,d,...rest){
   pendingEntry=null;
