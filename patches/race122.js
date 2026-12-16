@@ -3,7 +3,7 @@
 (()=>{
  const movie=$('movie10'),track=$('race');if(!movie||!track)return;
  const fx=document.createElement('div');fx.className='dd122-coursefx';fx.setAttribute('aria-hidden','true');
- fx.innerHTML='<div class="dd122-distant"></div><div class="dd122-ground"></div><div class="dd122-nearrail"></div>';
+ fx.innerHTML='<div class="dd122-distant"></div><div class="dd122-ground"></div><div class="dd122-nearrail"></div><i class="dd122-shadow hero"></i><i class="dd122-shadow rival"></i><i class="dd122-shadow extra0"></i><i class="dd122-shadow extra1"></i>';
  movie.append(fx);
  const field=document.createElement('div');field.className='dd122-field';field.setAttribute('aria-hidden','true');
  const pack=[0,1].map(i=>{const el=new Image();el.alt='';el.className='dd122-pack pack'+i;field.append(el);return el;});
@@ -27,6 +27,13 @@
   const venue=sceneRoute11?.route===q.route?sceneRoute11:profile10?.route===q.route?profile10:null;
   const rt=[venue?.title,venue?.distance,o.tag].filter(Boolean).join(' ');
   movie.dataset.dd122Scene=phase;movie.dataset.dd122Surface=/ダート|砂/.test(rt)||q.route==='normal'&&n===4&&/STORY REACH/.test(o.tag||'')?'dirt':'turf';
+  // Put the turf line behind the field, not under the bottom caption. Keep the
+  // same venue art; only the framing changes. The high-resolution domestic
+  // plate has a wide turf foreground, so use it for the two side camera cuts.
+  if(phase==='middle'&&['normal','rush'].includes(q.route)&&Number(o.bg)===3&&movie.dataset.dd122Surface==='turf'){
+   $('mback10').style.backgroundImage="url('assets/race119_homestretch.webp')";
+  }
+  fx.style.setProperty('--dd122-hx',q.heroX+'%');fx.style.setProperty('--dd122-rx',q.rivalX+'%');
   const i=phaseIndex[phase];hud.style.setProperty('--dd122-prog',i);
   [...hud.children].forEach((e,j)=>e.dataset.step=j===i?'now':j<i?'past':'next');
   if(phase==='middle'){
@@ -61,11 +68,21 @@
  #movie10[data-dd122-scene] .dd122-nearrail{position:absolute;inset:auto -20% 21% -20%;height:3.8%;transform:rotate(-2deg);background:linear-gradient(#e1edd770 0 22%,transparent 22% 58%,#e1edd75c 58% 83%,transparent 83%),repeating-linear-gradient(90deg,transparent 0 14%,#e1edd744 14% 15%,transparent 15% 25%);opacity:.55}
  #movie10[data-dd122-scene][data-dd122-surface=dirt] .dd122-ground{background:radial-gradient(ellipse at 30% 64%,#c9a87860 0,transparent 33%),radial-gradient(ellipse at 62% 78%,#b78b5870 0,transparent 34%);opacity:.7}
  #movie10[data-dd122-scene=middle] .dd122-field{display:block;position:absolute;inset:0;z-index:2}
- #movie10[data-dd122-scene=middle] .dd122-pack{position:absolute;object-fit:contain;width:24%;height:42%;transform:translate(-50%,-50%);opacity:.88;filter:brightness(.86) drop-shadow(0 2px 2px #06150b99)}
- #movie10[data-dd122-scene=middle] .pack0{left:72%;top:25%}
- #movie10[data-dd122-scene=middle] .pack1{left:23%;top:29%}
- #movie10[data-r119-camera=wide] .mhorse{width:37%!important;height:53%!important}
- #movie10[data-r119-camera=wide] .mhorse.rival{width:33%!important;height:48%!important;z-index:3}
+ #movie10[data-dd122-scene=middle] .dd122-pack{position:absolute;object-fit:contain;width:22%;height:34%;transform:translate(-50%,-50%);opacity:.88;filter:brightness(.86) drop-shadow(0 2px 2px #06150b99)}
+ #movie10[data-dd122-scene=middle] .pack0{left:79%;top:36%}
+ #movie10[data-dd122-scene=middle] .pack1{left:17%;top:39%}
+ #movie10[data-r119-camera=wide] .mhorse{width:37%!important;height:46%!important}
+ #movie10[data-r119-camera=wide] .mhorse.rival{width:33%!important;height:42%!important;z-index:3}
+ #movie10[data-dd122-scene=middle] .mback{background-size:auto 175%!important;background-position:50% 100%!important}
+ #movie10:is([data-dd122-scene=final],[data-dd122-scene=finish],[data-dd122-scene=photo-cross],[data-dd122-scene=photo]) .mback{background-size:auto 145%!important;background-position:50% 100%!important}
+ #movie10[data-dd122-scene=middle] .dd122-distant{top:28%}
+ #movie10[data-dd122-scene=middle] .dd122-ground{inset:31% -25% 14%}
+ .dd122-shadow{display:none;position:absolute;z-index:0;transform:translate(-50%,-50%);width:17%;height:4%;border-radius:50%;background:#05190b72;filter:blur(3px)}
+ #movie10[data-dd122-scene=middle] .dd122-shadow{display:block}
+ #movie10[data-dd122-scene=middle] .dd122-shadow.hero{left:var(--dd122-hx);top:74%}
+ #movie10[data-dd122-scene=middle] .dd122-shadow.rival{left:var(--dd122-rx);top:57%;width:15%}
+ #movie10[data-dd122-scene=middle] .dd122-shadow.extra0{left:79%;top:47%;width:11%}
+ #movie10[data-dd122-scene=middle] .dd122-shadow.extra1{left:17%;top:50%;width:11%}
  #movie10[data-r119-camera=wide] .dd119-lineup{top:73%}
  #movie10[data-r119=final] .dd119-lineup{top:74%}
  #movie10[data-r119=final] .mhorse.rival{height:49%!important}
