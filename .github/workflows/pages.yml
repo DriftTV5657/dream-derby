@@ -1,5 +1,5 @@
 name: Dream Derby Pages
-# v1.22: LCD-safe cameras, preserve original venue-specific art and surface
+# v1.22: LCD-safe cameras, grounded field and original venue-specific art
 on:
   workflow_dispatch:
   workflow_run:
