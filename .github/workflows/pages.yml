@@ -338,6 +338,191 @@ jobs:
           r.write_text(json.dumps(m)+'\n')
           PY
           node --check site/rush113.js
+      - name: Apply reviewed v1.18 quality improvements
+        if: ${{ needs.approved.outputs.version == '1.17' }}
+        run: |
+          set -eu
+          cat > /tmp/patch118.py <<'PY'
+          from pathlib import Path
+          import sys, json
+          p=Path(sys.argv[1])
+          h=p/'index.html'
+          s=h.read_text()
+          def one(old,new):
+           global s
+           assert s.count(old)==1,old
+           s=s.replace(old,new)
+          one('<title>P ドリームダービー | v1.17</title>','<title>P ドリームダービー | v1.18</title>')
+          one('DREAM GATE 筐体刷新 v1.16','DREAM GATE v1.18')
+          one("'use strict';const A=", "'use strict';const DD118_TEST=new URLSearchParams(location.search).get('ddtest')==='1', DD118_PLAY_KEY=DD118_TEST?'dd-v03-test':'dd-v03', DD118_CHAR_KEY=DD118_TEST?'dd113-character-test':'dd113-character';const A=")
+          s=s.replace("localStorage.setItem('dd-v03',","localStorage.setItem(DD118_PLAY_KEY,").replace("localStorage.getItem('dd-v03')","localStorage.getItem(DD118_PLAY_KEY)")
+          # Clarify unsaved counters, preserve original recovery behavior.
+          one('盤面チェック / 実測値','盤面チェック / 今回の遊技')
+          one('入賞口通過で計測。強制排出は通常OUTとは別に記録。','今回のページで計測（遊技復旧時は引継ぎ）。更新すると初期化。回転数・持ち玉は累計。')
+          one('試験データは遊技記録に反映されます。開発中のみ使用してください。','通常遊技とは別のテスト記録を使用します。切替は遊技が完全に停止しているときのみ可能です。')
+          one('開発者モード（期間限定）','テスト遊技（強制入賞）')
+          one('80% / 特殊90%','通常80% / DREAM90% / WORLD95%')
+          one('<div class="meters"><span>発射','<div class="meters" aria-label="今回の遊技"><span>今回 発射')
+          # Keep the original predetermined outcome and durations. Reframe the finish without adding a new draw.
+          one("move([70,68,67],1.4);await sleep(1450);","move([70,68,67],1.4);await sleep(1450);")
+          one("await waitPush();$('push').classList.remove('heat07');raceHud(name,'FINISH');","await waitPush();$('push').classList.remove('heat07');raceHud(name,'FINISH');")
+          one('</body></html>','<script src="quality118.js?rev=1"></script></body></html>')
+          h.write_text(s)
+          r=p/'recovery115.js';t=r.read_text()
+          assert t.count("'dd-v03'")==1 and t.count("'dd115-recovery-once'")==1
+          t=t.replace("'dd-v03'","DD118_PLAY_KEY").replace("'dd115-recovery-once'","DD118_TEST?'dd115-recovery-test-once':'dd115-recovery-once'").replace('devMode=false;','devMode=DD118_TEST;')
+          r.write_text(t)
+          r=p/'rush113.js';t=r.read_text();assert t.count("'dd113-character'")==3
+          r.write_text(t.replace("'dd113-character'","DD118_CHAR_KEY"))
+          m=p/'release.json'
+          if m.exists():
+           d=json.loads(m.read_text());d['quality_revision']='1.18';d['base_version']=d['version'];d['version']='1.18';m.write_text(json.dumps(d)+'\n')
+          PY
+          cat > site/quality118.js <<'JS'
+          /* Quality pass, based on the three independent reviews. Draws, ball geometry and
+             payout rules are unchanged. One set of controls delegates to the original UI. */
+          (()=>{
+           const side=document.querySelector('aside.side'),cab=document.querySelector('.cabinet'),body=document.body;
+           if(!side||!cab)return;
+           const key='dd118-preferences-v1',ids=['sound','voice','music','speed','sfxVol','musicVol','voiceVol','power','rushStyle09','custom09','vibe09','motion09','pushTime09','filmOn16','faceOn16','themePick16','storyOn14','rushStoryOn15','charVoice13','dd112ExperimentalMotion'];
+           const fields=ids.map($).filter(Boolean);
+           function storePrefs(){
+            const data=Object.fromEntries(fields.map(e=>[e.id,e.type==='checkbox'?e.checked:e.value]));
+            try{localStorage.setItem(key,JSON.stringify(data));}catch{}
+           }
+           try{
+            const d=JSON.parse(localStorage.getItem(key)||'{}');
+            for(const e of fields){const v=d[e.id];if(e.type==='checkbox'){if(typeof v==='boolean')e.checked=v;}else if(typeof v==='string'&&(e.tagName!=='SELECT'||[...e.options].some(o=>o.value===v)))e.value=v;}
+           }catch{}
+           body.classList.toggle('motion09',$('motion09').checked);
+           powerChange();
+           for(const e of fields){e.addEventListener('change',storePrefs);e.addEventListener('input',storePrefs);}
+           for(const id of ['leftPower','rightPower','handle'])$(id).addEventListener(id==='handle'?'pointerup':'click',storePrefs);
+           // Settings remain shared; all play/RUSH-character/recovery records are isolated by URL session.
+           const safe=()=>!busy&&!firing&&!bonus&&!queue.length&&!physical.length&&!activeHold;
+           const dev=$('devMode'),devBox=$('devbox'),oldDev=dev.onchange;
+           dev.checked=DD118_TEST;devMode=DD118_TEST;
+           oldDev.call(dev);
+           dev.onchange=()=>{
+            const requested=dev.checked;
+            if(!safe()){dev.checked=DD118_TEST;return;}
+            if(requested===DD118_TEST)return;
+            save();storePrefs();const u=new URL(location.href);u.searchParams.delete('recover');
+            if(requested)u.searchParams.set('ddtest','1');else u.searchParams.delete('ddtest');
+            location.assign(u.href);
+           };
+           const panels=[...side.children],data=panels.find(e=>e.querySelector('#spins')),tool=panels.find(e=>e.querySelector('#demoReach')),diag=panels.find(e=>e.querySelector('#leftHits'));
+           const mk=(tag,cls)=>{const e=document.createElement(tag);e.className=cls;return e;};
+           const details=(name,open=false)=>{const d=mk('details','panel dd118-fold');d.open=open;const summary=document.createElement('summary');summary.textContent=name;d.append(summary);return d;};
+           const settings=details('遊技設定',false),gallery=details('演出鑑賞・開発用',new URLSearchParams(location.search).has('tools')||DD118_TEST);
+           if(tool){
+            for(const id of ['sound','music','rushStyle09']){const block=$(id)?.closest('div.settings,div.audio-controls,div.custom09');if(block)settings.append(block);}
+            for(const e of [...tool.children]){
+             if(e.classList.contains('heading')&&e.textContent.includes('カスタマイズ')){e.remove();continue;}
+             gallery.append(e);
+            }
+            tool.replaceWith(settings,gallery);
+           }
+           // Cabinet options and developer check stay in the expandable testing area.
+           // The actual settings panel is usable without opening the gallery.
+           const dg=$('dg116settings');
+           if(dg){const volume=$('dg116volume')?.closest('label'),enabled=$('dg116enabled')?.closest('label');for(const e of [enabled,volume])if(e)settings.append(e);gallery.append(dg);}
+           if(diag){const d=details('盤面チェック（今回）',false);while(diag.firstChild)d.append(diag.firstChild);diag.replaceWith(d);}
+           // A concise, persistent console outside the cabinet, never an enlarged detached LCD.
+           const q=mk('section','panel dd118-quick');q.id='dd118Quick';q.setAttribute('aria-label','簡易遊技操作');
+           q.innerHTML=`<div class="dd118-title"><strong>遊技操作</strong><span id="dd118Mode"></span></div>
+           <div class="dd118-status"><span id="dd118Ball"></span><span id="dd118Hold"></span><span id="dd118State"></span></div>
+           <div class="dd118-keys"><button type="button" id="dd118Start">打ち出し</button><button type="button" id="dd118Push">PUSH</button><button type="button" id="dd118Stop">全停止</button></div>
+           <div class="dd118-strength"><button id="dd118Left" type="button">左</button><input id="dd118Power" aria-label="簡易発射強度" type="range" min="0" max="100"><button id="dd118Right" type="button">右</button><output id="dd118PowerOut"></output></div>
+           <div class="dd118-secondary"><button type="button" id="dd118Pause">保留停止</button><button type="button" id="dd118Board">盤面へ</button></div>
+           <small class="dd118-shortkeys">F：発射／停止　P：保留　Esc：全停止　Space：PUSH</small>`;
+           const scroll=mk('div','dd118-sidebar-scroll');scroll.append(...side.children);side.append(q,scroll);
+           $('dd118Start').onclick=()=>{$('start').click();sync();};
+           $('dd118Push').onclick=()=>{$('push').click();sync();};
+           $('dd118Pause').onclick=()=>{$('pause').click();sync();};
+           $('dd118Stop').onclick=()=>{firing=false;paused=true;save();update();sync();};
+           $('dd118Left').onclick=()=>{$('leftPower').click();sync();};
+           $('dd118Right').onclick=()=>{$('rightPower').click();sync();};
+           $('dd118Power').oninput=e=>{$('power').value=e.target.value;$('power').dispatchEvent(new Event('input',{bubbles:true}));sync();};
+           $('dd118Board').onclick=()=>$('board').scrollIntoView({block:'start',behavior:'instant'});
+           const testTag=mk('div','dd118-test-tag');
+           $('dd118Stop').title='発射と次の保留消化を停止します。進行中の変動は終了まで続きます。';
+           if(DD118_TEST){testTag.textContent='テスト遊技中｜通常の記録には反映しません';q.prepend(testTag);}
+           const sync=()=>{
+            $('dd118Mode').textContent=DD118_TEST?'テスト遊技':modeName[state.mode];
+            $('dd118Ball').textContent=state.balls+'玉';$('dd118Hold').textContent='保留 '+queue.length+'/4';
+            $('dd118State').textContent=busy?'変動中':paused?'保留停止':firing?'発射中':'待機';
+            $('dd118Start').textContent=firing?'発射停止':'打ち出し';
+            $('dd118Start').disabled=$('start').disabled;
+            $('dd118Start').classList.toggle('active',firing);
+            $('dd118Push').disabled=$('push').disabled;
+            $('dd118Pause').textContent=paused?'保留再開':'保留停止';
+            $('dd118Power').value=$('power').value;$('dd118PowerOut').textContent=$('power').value+'%';
+            dev.disabled=!safe();
+            devBox.title=safe()?'通常・テスト遊技の記録は独立':'発射・保留消化が終了すると切り替えできます';
+           };
+           const update0=update;update=function(){update0();sync();};
+           const keydown=e=>{
+            if(e.repeat||e.ctrlKey||e.altKey||e.metaKey||e.target.closest('input,select,textarea,button,[contenteditable],dialog')||DD115SelectInfo()?.open)return;
+            if(e.code==='KeyF'){e.preventDefault();$('dd118Start').click();}
+            else if(e.code==='KeyP'){e.preventDefault();$('dd118Pause').click();}
+            else if(e.code==='Escape'){e.preventDefault();$('dd118Stop').click();}
+           };
+           document.addEventListener('keydown',keydown);
+           // Existing Pause stops hold dispatch, not firing; label that explicitly.
+           const oldLabel=update;update=function(){oldLabel();$('pause').innerHTML=paused?'保留再開<br><small>変動を再開</small>':'保留停止<br><small>発射は継続</small>';};
+           // Make the existing race assets occupy the usable LCD, not a small postage stamp.
+           const hud=raceHud;
+           raceHud=function(name,d){hud(name,d);const e=$('race');e.dataset.q118=d==='FINISH'?'finish':d.includes('200m')?'final':d.includes('400m')?'corner':'early';};
+           const movie=movieShow10;
+           movieShow10=function(o){movie(o);const e=$('movie10');if(o.shot==='race'&&o.mark?.includes('200m'))e.dataset.q118='final';else if(o.shot==='finish'||o.sub==='FINISH')e.dataset.q118='finish';else delete e.dataset.q118;};
+           sync();update();
+           const style=document.createElement('style');style.textContent=`
+           .layout:has(.dg118){align-items:start;justify-content:center}
+           .side,.side>*,.dd118-sidebar-scroll>*{min-width:0;max-width:100%}.dd118-sidebar-scroll{display:flex;flex-direction:column;gap:10px;min-width:0;min-height:0}.side .panel{width:100%;min-width:0;max-width:100%;overflow-wrap:anywhere}
+           .side .panel *{min-width:0;max-width:100%}.side .panel button,.side select{white-space:normal;overflow-wrap:anywhere}
+           .side .scene-demo,.side .tools,.side .storyBtns14{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:6px!important}
+           .side .scene-demo>div,.side .scene-demo>p,.side #storyControls14{grid-column:1/-1;width:100%}
+           .side .settings,.side .audio-controls,.side .custom09{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;gap:7px}
+           .side select,.side input[type=range],.side input[type=file]{width:100%}
+           .side .dd118-fold{padding:12px}.dd118-fold>summary{cursor:pointer;font-weight:800;color:#ffe7b0;font-size:13px}
+           .dd118-fold[open]>summary{padding-bottom:10px;border-bottom:1px solid #766442;margin-bottom:10px}
+           .dd118-quick{border:1px solid #b29962!important;background:linear-gradient(145deg,#1f382a,#0c1a15 72%)!important;padding:12px!important;box-shadow:0 7px 24px #0007}
+           .dd118-title,.dd118-status,.dd118-strength,.dd118-secondary{display:flex;align-items:center;justify-content:space-between;gap:7px}
+           .dd118-title strong{color:#ffe3aa;font-size:15px}.dd118-title span,.dd118-status{font-size:12px;color:#d6e6d9}
+           .dd118-status{margin:9px 0;font-variant-numeric:tabular-nums}.dd118-status span:first-child{color:#ffe1a0;font-weight:800}
+           .dd118-keys{display:grid;grid-template-columns:1fr .8fr 1fr;gap:6px}
+           .dd118-quick button{padding:8px 5px;border-radius:7px;min-height:40px;font-size:12px;background:#243a2e;border-color:#917b50}
+           #dd118Start{background:linear-gradient(#41694c,#193727)}#dd118Start.active{background:#863a35}
+           #dd118Push:not(:disabled){background:linear-gradient(#f9db97,#b97924);color:#241c12;box-shadow:0 0 10px #e2bf63}
+           .dd118-strength{margin-top:8px}.dd118-strength button{min-width:34px;flex:none}.dd118-strength input{flex:1;min-width:0}
+           .dd118-strength output{font-size:12px;min-width:34px!important;color:#ffe2a2}.dd118-secondary{margin-top:6px}.dd118-secondary button{flex:1;min-height:32px}
+           .dd118-shortkeys{font-size:10px;color:#b7c7b7;display:block;margin-top:7px}
+           .dd118-test-tag{background:#714925;color:#fff0c8;font-size:11px;padding:6px;border-radius:4px;margin-bottom:6px}
+           #board{scroll-margin-top:8px}
+           .board .lcd #race{inset:19% 2% 28%;border-radius:3px}
+           #race .runner{height:58%;translate:-50% 0}#race .runner:nth-of-type(2){top:0;z-index:2}#race .runner:nth-of-type(3){top:21%;z-index:3}#race .runner:nth-of-type(4){top:42%;z-index:4}
+           #race[data-camera=wide] .runner{width:30%}#race[data-camera=tracking] .runner{width:39%}#race[data-camera=close] .runner{width:47%}#race[data-camera=line] .runner{width:34%}
+           #race[data-camera=close]{filter:saturate(1.1)}#race .finish{z-index:5;opacity:.86}
+           #movie10[data-q118=final] .mhorse{width:52%;height:67%;top:10%;translate:-22% 0}
+           #movie10[data-q118=final] .rival{width:42%;height:56%;top:28%;translate:15% 0}
+           #movie10[data-q118=finish] .mhorse{animation:none!important;transition:none!important}
+           #movie10[data-q118=finish] .mback{animation:none!important;filter:brightness(.84)}
+           .motion09 #race .runner,.motion09 #movie10 *{animation:none!important;transition:none!important}
+           @media(min-width:1001px){.wrap:has(.dg118){width:min(100%,1240px)}.layout:has(.dg118){grid-template-columns:minmax(0,770px) minmax(280px,320px);gap:18px}
+           .layout .side{display:flex;position:sticky;top:10px;max-height:calc(100dvh - 20px);overflow:hidden;padding:1px 3px 5px}.dd118-sidebar-scroll{overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;overscroll-behavior:contain;min-height:0;flex:1;padding:1px 2px 8px}.dd118-sidebar-scroll>*{flex-shrink:0}
+           .dd118-quick{position:relative;z-index:12;flex-shrink:0}.side> *{flex-shrink:0}}
+           @media(max-width:1000px){html{scroll-padding-bottom:165px}body{padding-bottom:165px}.dd118-quick{position:fixed!important;left:0;right:0;bottom:0;width:100%!important;z-index:100;padding:6px 9px calc(6px + env(safe-area-inset-bottom))!important;border-radius:10px 10px 0 0}
+           .dd118-title{display:none}.dd118-status{margin:0 0 4px}.dd118-quick button{min-height:34px;font-size:12px;padding:5px}.dd118-strength{margin-top:4px}.dd118-secondary{margin-top:4px}.dd118-secondary button{min-height:27px;padding:3px}.dd118-shortkeys{display:none}.dd118-test-tag{padding:3px;margin-bottom:2px}
+           .layout .side{display:flex}.side .panel{overflow:hidden}}
+           @media(prefers-reduced-motion:reduce){#race .runner,#movie10 *{animation:none!important;transition:none!important}}
+           `;document.head.append(style);
+          })();
+          JS
+          python3 /tmp/patch118.py site
+          node --check site/quality118.js
+          node --check site/recovery115.js
+          node --check site/rush113.js
       - name: Checkout exact approved cabinet and regression tests
         if: ${{ needs.approved.outputs.version == '1.17' }}
         uses: actions/checkout@v4
@@ -363,6 +548,52 @@ jobs:
           trap 'kill "$server" || true' EXIT
           curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8765/ -o /dev/null
           export SITE_URL=http://127.0.0.1:8765/
+          cat > quality118.cjs <<'JS'
+          const {chromium}=require('playwright'),a=require('node:assert/strict'),fs=require('node:fs');
+          const root=process.env.QUALITY_URL||process.env.SITE_URL||'http://127.0.0.1:8766/';
+          fs.mkdirSync('qa',{recursive:true});
+          (async()=>{const b=await chromium.launch({headless:true, ...(process.env.LOCAL_CHROME?{executablePath:'/usr/bin/chromium',args:['--no-sandbox']}: {})});
+          const rows=[];try{
+          for(const viewport of [{width:1440,height:900},{width:1363,height:936},{width:768,height:1024},{width:390,height:844},{width:320,height:720}]){
+           const p=await b.newPage({viewport});const errors=[];p.on('pageerror',e=>errors.push(String(e)));p.on('dialog',d=>d.accept());
+           await p.goto(root,{waitUntil:'load'});await p.locator('#dd118Quick').waitFor();
+           const bounds=()=>p.evaluate(()=>{const q=$('dd118Quick').getBoundingClientRect(),l=$('lcd').getBoundingClientRect(),c=$('playfield').getBoundingClientRect();return {q:[q.left,q.top,q.right,q.bottom],lcd:[l.left,l.top,l.width,l.height],ratio:[(l.left-c.left)/c.width,(l.top-c.top)/c.height,l.width/c.width,l.height/c.height],overflow:document.documentElement.scrollWidth-innerWidth,visible:q.top>=0&&q.bottom<=innerHeight+1}});
+           const g=await bounds();a(g.visible&&g.overflow<=2,JSON.stringify(g));a(Math.abs(g.ratio[0]-.18333)<.015&&Math.abs(g.ratio[2]-.63333)<.015);
+           a(!await p.locator('#demoReach').isVisible());
+           await p.screenshot({path:'qa/DreamGate_118_'+viewport.width+'.png'});
+           if(![1440,390].includes(viewport.width)){a.deepEqual(errors,[]);rows.push({viewport,embedded:true,controlsVisible:true,errors});await p.close();continue;}
+           await p.locator('summary').filter({hasText:/^遊技設定$/}).click();
+           await p.locator('#music').uncheck();await p.locator('#motion09').check();await p.locator('#speed').selectOption('0.45');await p.locator('#sfxVol').fill('30');await p.locator('#dd118Power').fill('57');await p.reload();
+           a.deepEqual(await p.evaluate(()=>[$('music').checked,$('motion09').checked,$('speed').value,$('sfxVol').value,$('power').value,document.body.classList.contains('motion09')]),[false,true,'0.45','30','57',true]);
+           await p.locator('#dd118Right').click();a.equal(await p.evaluate(()=>$('power').value),'88');await p.locator('#dd118Left').click();a.equal(await p.evaluate(()=>$('power').value),'48');
+           await p.locator('#dd118Power').fill('0');await p.locator('#dd118Start').click();a(await p.evaluate(()=>firing));await p.locator('#dd118Stop').click();a(await p.evaluate(()=>!firing&&paused));await p.locator('#dd118Left').click();
+           // Normal data baseline; then enter test mode via the actual checkbox and use actual controls.
+           await p.waitForFunction(()=>!physical.length&&!busy&&!queue.length);
+           await p.evaluate(()=>{state.spins=17;state.balls=612;save();update()});
+           await p.locator('summary').filter({hasText:/^演出鑑賞・開発用$/}).click();
+           await p.locator('#devMode').check();await p.waitForURL(/ddtest=1/);
+           await p.waitForFunction(()=>DD118_TEST&&devMode&&$('dd118Quick'));
+           a.equal(await p.evaluate(()=>state.spins),0);a.equal(await p.evaluate(()=>state.balls),500);
+           const geometry=await p.evaluate(()=>{const side=document.querySelector('aside.side').getBoundingClientRect();return [...document.querySelectorAll('aside button,aside select')].filter(e=>e.offsetWidth&&e.getBoundingClientRect().right>side.right+2&& !e.closest('#dd118Quick')).map(e=>e.id||e.textContent)});a.deepEqual(geometry,[]);
+           await p.locator('#dd118Pause').click(); // hold stop
+           await p.locator('#dd118Start').click();await p.waitForFunction(()=>queue.length===4,null,{timeout:25000});
+           a(await p.evaluate(()=>paused&&queue.length===4));await p.locator('#dd118Stop').click();
+           await p.waitForFunction(()=>!physical.length,null,{timeout:15000});a(await p.evaluate(()=>fired===entries+outs+ordinaryHits+attackerHits+timeoutOut));
+           // switch disabled while queue pending; consume under deterministic misses to exercise 4 holds safely.
+           a(await p.locator('#devMode').isDisabled());await p.evaluate(()=>{for(const h of queue){h.results.normal={hit:false,next:'normal',n:1,reach:false,sudden:false};h.kinds.normal='normal';h.shapes.normal='shoe';}$('custom09').value='simple';$('speed').value='0.45'});
+           await p.locator('#dd118Pause').click();await p.waitForFunction(()=>!busy&&!queue.length,null,{timeout:50000});
+           a(await p.evaluate(()=>JSON.parse(localStorage.getItem('dd-v03')).spins===17&&JSON.parse(localStorage.getItem('dd-v03')).balls===612));
+           a(!await p.locator('#devMode').isDisabled());await p.locator('#devMode').uncheck();await p.waitForURL(u=>!u.searchParams.has('ddtest'));await p.waitForFunction(()=>!DD118_TEST&&!!$('dd118Quick'));a.deepEqual(await p.evaluate(()=>[state.spins,state.balls]),[17,612]);
+           await p.evaluate(()=>{$('motion09').checked=false;document.body.classList.remove('motion09');$('sound').checked=false;$('voice').checked=false;$('music').checked=false;movieShow10({shot:'race',bg:3,route:'rush',tag:'G1 ドリームカップ',title:'最終直線',sub:'残りわずか',n:6,op:9,mark:'残り200m',positions:[44,47]});});
+           await p.locator('#lcd').scrollIntoViewIfNeeded();
+           await p.screenshot({path:'qa/DreamGate_118_Race_'+viewport.width+'.png'});
+           await p.evaluate(()=>movieOff10());a.deepEqual(errors,[]);
+           const row={viewport,embedded:true,settings:true,controls:true,holdCap:true,testIsolation:true,sideOverflow:geometry.length,errors};rows.push(row);console.log(JSON.stringify(row));await p.close();
+          }
+          }finally{await b.close();fs.writeFileSync('qa/quality118-results.json',JSON.stringify(rows,null,2))}})().catch(e=>{console.error(e);process.exitCode=1})
+          JS
+          node quality118.cjs
+          export SITE_URL=http://127.0.0.1:8765/?tools=1
           cat > rush-button-hotfix.cjs <<'JS'
           const {chromium}=require('playwright'),a=require('node:assert/strict'),fs=require('node:fs');
           (async()=>{
@@ -408,6 +639,7 @@ jobs:
           path: |
             cabinet-release-source/*.png
             cabinet-release-source/*results.json
+            cabinet-release-source/qa/*
           if-no-files-found: ignore
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
@@ -435,7 +667,7 @@ jobs:
           RUN: ${{ needs.approved.outputs.run }}
         run: |
           curl --retry 8 --retry-delay 5 --retry-all-errors -fsS 'https://drifttv5657.github.io/dream-derby/release.json' | tee /tmp/release.json
-          python3 -c 'import json,os; d=json.load(open("/tmp/release.json")); assert d["version"]==os.environ["VERSION"] and d["validated_run"]==int(os.environ["RUN"]); assert os.environ["VERSION"]!="1.17" or (d.get("rush_change_button_removed") is True and d.get("rush113_sha256")=="89fff649b9460af1cb147aa910c80ecfd3b2d9268b4fbc60c841bc813b52350b")'
+          python3 -c 'import json,os; d=json.load(open("/tmp/release.json")); assert d.get("base_version",d["version"])==os.environ["VERSION"] and d["validated_run"]==int(os.environ["RUN"]); assert os.environ["VERSION"]!="1.17" or d.get("quality_revision")=="1.18"; assert os.environ["VERSION"]!="1.17" or (d.get("rush_change_button_removed") is True and d.get("rush113_sha256")=="89fff649b9460af1cb147aa910c80ecfd3b2d9268b4fbc60c841bc813b52350b")'
       - name: Install Chromium
         run: |
           sudo apt-get update -qq
@@ -485,6 +717,7 @@ jobs:
            }}finally{await b.close();fs.writeFileSync('rush-button-results.json',JSON.stringify(rows,null,2));}
           })().catch(e=>{console.error(e);process.exitCode=1;});
           JS
+            export SITE_URL="https://drifttv5657.github.io/dream-derby/?tools=1"
             node rush-button-hotfix.cjs
             node patches/browser-cabinet117.cjs
             node patches/browser-world116.cjs
