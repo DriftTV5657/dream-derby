@@ -223,6 +223,11 @@ movieShow10=function(o){
  clearFilm();const result=show(o),q=DD122Info().current;if(!q||!stageSpec[q.phase])return result;
  movieRun={phase:q.phase,camera:q.camera,n:q.n,op:q.op,pack:q.pack,route:q.route,t0:performance.now(),poses:[]};
  movie.dataset.dd123=q.phase;
+ // Keep the horses above the actual ground line. Daytime domestic start and
+ // corner cuts can use the original high-resolution turf plate; all other
+ // venue backgrounds are preserved. Crop only, never alter the camera identity.
+ if(['start','corner'].includes(q.phase)&&['normal','rush'].includes(q.route)&&Number(o.bg)===3&&q.surface==='turf')$('mback10').style.backgroundImage="url('assets/race119_homestretch.webp')";
+ 
  trace.push({seq:++seq,phase:q.phase,n:q.n,op:q.op,route:q.route});if(trace.length>140)trace.shift();
  paintFilm(performance.now());schedule();return result;
 };
@@ -239,8 +244,9 @@ matchMedia('(prefers-reduced-motion: reduce)').addEventListener?.('change',()=>{
 window.DD123Info=()=>({active:!!movieRun,film:movieRun?{...movieRun,poses:movieRun.poses.map(x=>({...x}))}:null,track:trackRun?{...trackRun,poses:trackRun.poses.map(x=>({...x}))}:null,history:trace.slice(),reduced:!motionOn()});
 const style=document.createElement('style');
 style.textContent=`
-.dd123-film,.dd123-field{display:none;pointer-events:none;position:absolute;inset:0;width:100%;height:100%;background:transparent}
+#movie10 .dd123-film,#race .dd123-field{display:none;pointer-events:none;position:absolute;inset:0;width:100%;height:100%;background:transparent}
 #movie10[data-dd123] .dd123-film{display:block;z-index:4}
+#movie10:is([data-dd123=start],[data-dd123=corner]) .mback{background-size:auto 170%!important;background-position:50% 100%!important}
 #movie10[data-dd123] .mhorse,#movie10[data-dd123] .dd122-pack{opacity:0!important}
 #race[data-dd123] .dd123-field{display:block;z-index:5}
 #race[data-dd123] .runner img{opacity:0!important}
