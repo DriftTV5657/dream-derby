@@ -273,12 +273,9 @@
  const rounded=(c,x,y,w,h,r)=>{c.beginPath();c.roundRect(x,y,w,h,r);};
  const beginPoly=(c,points)=>{c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();};
  const paintWing=()=>{
-  const pts=[[3,452],[42,420],[74,485],[167,557],[112,608],[31,554]];
-  g.save();beginPoly(g,pts);g.clip();
-  const m=g.createLinearGradient(0,420,150,605);m.addColorStop(0,'#08150c');m.addColorStop(.32,'#293f2e');m.addColorStop(.6,'#071a0e');m.addColorStop(1,'#193c28');g.fillStyle=m;g.fillRect(0,417,170,194);
-  g.drawImage(wing,8,425,158,180);
-  g.restore();
-  beginPoly(g,pts);g.strokeStyle=metal(g,3,422,162,186);g.lineWidth=2.4;g.stroke();
+  // Use the complete manufactured silhouette, not the old polygon outline.
+  g.save();g.shadowColor='#030c08';g.shadowBlur=4;g.shadowOffsetY=2;
+  g.drawImage(wing,8,425,158,180);g.restore();
  };
  const frame=(x,y,w,h,mx=7,my=4)=>{g.drawImage(bezel,x-mx,y-my,w+mx*2,h+my*2);};
  const deepSlot=(x,y,w,h)=>{
@@ -291,11 +288,11 @@
  const repaintHardware=()=>{
   g.save();
   // Flat printed racecourse livery, deliberately below the guides and pins.
-  const center=[[95,446],[505,446],[514,512],[487,577],[520,649],[80,649],[113,577],[86,512]];
+  const center=[[3,445],[597,445],[597,648],[3,648]];
   beginPoly(g,center);g.clip();
-  const green=g.createLinearGradient(0,445,0,650);green.addColorStop(0,'#102e20');green.addColorStop(.42,'#28513a');green.addColorStop(.8,'#143523');green.addColorStop(1,'#0b2016');g.fillStyle=green;g.fillRect(79,445,445,205);
+  const green=g.createLinearGradient(0,445,0,650);green.addColorStop(0,'#102e20');green.addColorStop(.42,'#28513a');green.addColorStop(.8,'#143523');green.addColorStop(1,'#0b2016');g.fillStyle=green;g.fillRect(0,445,600,205);
   // Fine track stripes with a brushed/satin printed finish, not extra obstacles.
-  for(let y=449;y<650;y+=3){g.fillStyle=y%6===1?'#cde5c705':'#03190c0b';g.fillRect(82,y,440,1);}
+  for(let y=449;y<650;y+=3){g.fillStyle=y%6===1?'#cde5c705':'#03190c0b';g.fillRect(0,y,600,1);}
   for(const s of [-1,1]){g.save();g.translate(300,524);g.scale(s,1);
    const ribbon=g.createLinearGradient(24,32,94,-35);ribbon.addColorStop(0,'#c4a05866');ribbon.addColorStop(.45,'#f2d9968c');ribbon.addColorStop(1,'#b39a5840');
    g.strokeStyle=ribbon;g.lineWidth=2.2;g.beginPath();g.moveTo(21,37);g.quadraticCurveTo(72,12,91,-40);g.stroke();
@@ -303,6 +300,8 @@
    g.restore();
   }
   g.restore();
+  // Blend the upper edges without covering any of the existing LCD bezel.
+  g.fillStyle='#193c28';g.fillRect(3,420,83,25);g.fillRect(514,420,83,25);
   // Two mirrored original, shallow emerald-and-gold injection mouldings.
   paintWing();g.save();g.translate(600,0);g.scale(-1,1);paintWing();g.restore();
   // The four physical entrances and the gate housing are at the original coordinates.
@@ -317,6 +316,8 @@
    g.beginPath();g.arc(x,y,13.5,0,Math.PI*2);g.fillStyle='#142719';g.fill();g.strokeStyle='#131e16';g.lineWidth=1.4;g.stroke();
    const r=g.createRadialGradient(x-5,y-6,1,x,y,11);r.addColorStop(0,'#fce7ae');r.addColorStop(.6,'#9f6d31');r.addColorStop(1,'#4f381b');g.fillStyle=r;g.beginPath();g.arc(x,y,10.8,0,Math.PI*2);g.fill();
   }
+  // Repaint the visible lower portion of the curved launch rails at the same centers.
+  for(const x of [18,582])for(const [ww,col] of [[13,'#110d12'],[9,'#897f77'],[5,'#e1ddda'],[1.5,'#fff']]){line(g,x,420,x,637,ww,col);}
   // Redraw the original rails and pin heads at their original physical centers.
   for(const a of bars){line(g,a.x1,a.y1,a.x2,a.y2,8,'#141613');line(g,a.x1,a.y1,a.x2,a.y2,5,metal(g,a.x1,a.y1,a.x2-a.x1||1,a.y2-a.y1||1));line(g,a.x1,a.y1-1,a.x2,a.y2-1,1.3,'#f9edcd');}
   for(const p of pins){const a=g.createRadialGradient(p.x-1.1,p.y-1.5,.1,p.x,p.y,3.6);a.addColorStop(0,'#fffef7');a.addColorStop(.27,'#dcd9cd');a.addColorStop(.64,'#515650');a.addColorStop(.86,'#d3c8ae');a.addColorStop(1,'#514937');g.fillStyle=a;g.beginPath();g.arc(p.x,p.y,3.6,0,Math.PI*2);g.fill();}
@@ -326,7 +327,8 @@
   label(g,'OUT',158,668,11,'#e9e9d7');label(g,'OUT',427,668,11,'#e9e9d7');
   // Labels align directly to each entrance; their physical aperture is unchanged.
   label(g,'START',300,644,13,'#ffe8a5');label(g,'始動口',300,660,10,'#e4e6cc');
-  label(g,'GATE',539,490,10,'#ecebd1');label(g,'大入賞口',535,549,10,'#f5dfaa');label(g,'電チュー',535,625,11,'#e8e8d3');label(g,'一般入賞',58,509,9,'#e8e8d3');
+  const plaque=(t,cx,cy,w)=>{rounded(g,cx-w/2,cy-9,w,15,3);g.fillStyle='#0a1b13ef';g.fill();g.strokeStyle='#ab9a6f';g.lineWidth=.7;g.stroke();label(g,t,cx,cy+2,10,'#f0e7ca');};
+  plaque('GATE',468,508,41);plaque('大入賞口',468,562,52);plaque('電チュー',468,593,52);plaque('一般入賞',61,506,49);
   g.restore();
   // Existing lower illumination polygons follow the new diagonal clear lenses.
   const groups=board.querySelectorAll('.dg117-lightglass > g');
