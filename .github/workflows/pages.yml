@@ -1,5 +1,5 @@
 name: Dream Derby Pages
-# v1.23: articulated race animation and independent rider / limb motion
+# v1.23: articulated race motion, ground framing, reduced-motion regression
 on:
   workflow_dispatch:
   workflow_run:
