@@ -76,8 +76,8 @@ function side(c,n,t,m,stage,angle){
  ellipse(c,180,243-bob,110,5,'#111a1266');
  // Tail: two curves with an animated fork, always behind the body.
  const flick=Math.sin(t*TAU+.8)*10;
- shape(c,pal[3],outline,3,p=>{p.moveTo(97,129);p.bezierCurveTo(71,102,42,111,26,130+flick);p.bezierCurveTo(6,149+flick,35,170+flick,56,164+flick);p.bezierCurveTo(80,164,94,148,106,143);p.closePath();});
- shape(c,null,pal[2],2,p=>{p.moveTo(91,127);p.quadraticCurveTo(56,124,33,149+flick);});
+ shape(c,pal[3],outline,3,p=>{p.moveTo(97,129);p.bezierCurveTo(70,105,52,122,32,131+flick);p.bezierCurveTo(20,139+flick,10,140+flick,5,152+flick);p.quadraticCurveTo(19,149+flick,23,160+flick);p.quadraticCurveTo(41,169+flick,57,161+flick);p.bezierCurveTo(80,159,94,148,106,143);p.closePath();});
+ shape(c,null,pal[2],2,p=>{p.moveTo(91,127);p.bezierCurveTo(58,122,51,155+flick,23,153+flick);p.moveTo(88,134);p.quadraticCurveTo(55,150+flick,35,160+flick);});
  leg(c,109,155,t+.48,amp,false,true,pal,n);
  leg(c,232,150,t+.45,amp,true,true,pal,n);
  shape(c,bodyGrad,outline,3.8,p=>{p.moveTo(106,107);p.bezierCurveTo(128,94,160,99,185,103);p.bezierCurveTo(216,101,243,105,256,128);p.bezierCurveTo(268,147,247,174,223,179);p.bezierCurveTo(185,188,140,179,115,172);p.bezierCurveTo(87,167,79,141,91,120);p.quadraticCurveTo(98,111,106,107);p.closePath();});
@@ -172,10 +172,15 @@ function rear(c,n,t,m){
  ellipse(c,180,131,16,12,pal[4],outline,2);c.fillStyle='#fff';c.textAlign='center';c.textBaseline='middle';c.font='bold 18px system-ui';c.fillText(String(n),180,131);
  c.restore();
 }
-function drawHorse(c,rect,base,n,t,m,camera,phase){
+function drawHorse(c,rect,base,n,t,m,camera,phase,captionSafe=false){
  const w=rect.width,h=rect.height;if(!(w>0&&h>0))return;
  const scale=Math.min(w/360,h/260)*.99;
- const x=rect.left-base.left+(w-360*scale)/2,y=rect.top-base.top+(h-260*scale)/2;
+ const x=rect.left-base.left+(w-360*scale)/2;
+ let y=rect.top-base.top+(h-260*scale)/2;
+ // Preserve the source positioning and size, but keep the actual painted
+ // hooves above the race-caption strip; symbols retain their original bounds.
+ if(captionSafe)y=Math.min(y,base.height*.747-250*scale);
+ 
  c.save();c.translate(x,y);c.scale(scale,scale);
  if(camera==='rear')rear(c,n,t,m);else side(c,n,t,m,phase,camera==='angle');
  c.restore();
@@ -200,7 +205,7 @@ function paintFilm(now){
  const entries=[];
  if(run.phase==='middle')document.querySelectorAll('#movie10 .dd122-pack').forEach((e,i)=>{if(run.pack[i])entries.push({el:e,n:run.pack[i],index:i+2,camera:'wide'});});
  entries.push({el:rival,n:run.op,index:1,camera:run.camera},{el:hero,n:run.n,index:0,camera:run.camera});
- run.poses=entries.map(e=>{const state=snapshot(run,e.n,e.index,now);drawHorse(c,e.el.getBoundingClientRect(),base,e.n,state.frame,state,e.camera,run.phase);return state;});
+ run.poses=entries.map(e=>{const state=snapshot(run,e.n,e.index,now);drawHorse(c,e.el.getBoundingClientRect(),base,e.n,state.frame,state,e.camera,run.phase,true);return state;});
 }
 function paintTrack(now){
  if(!trackRun||!raceEl.classList.contains('on'))return;
