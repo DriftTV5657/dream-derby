@@ -1,0 +1,111 @@
+name: Recover verified Dream Derby v1.22 deployment
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/recover-122.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: dream-derby-pages
+  cancel-in-progress: false
+jobs:
+  stage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Verify the exact previously validated release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/49802097541" > run.json
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/49802097541/jobs" > jobs.json
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17004385039" > release-artifact.json
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17003830265" > qa-artifact.json
+          python3 - <<'PY'
+          import json
+          run=json.load(open('run.json'))
+          assert run['head_sha']=='e2f0aedc482de695e5be535798fdd98677d67391'
+          jobs=json.load(open('jobs.json'))['jobs']
+          d=next(j for j in jobs if j['name']=='deploy')
+          assert any(s['name']=='Pre-deploy focused RUSH character selection regression' and s['conclusion']=='success' for s in d['steps'])
+          assert any(s['name']=='Run actions/upload-pages-artifact@v3' and s['conclusion']=='success' for s in d['steps'])
+          for filename,aid,name,digest in [('release-artifact.json',17004385039,'github-pages','f117acc0f26e745b5ec49257a30ed0ba348a806bfaa6e0fbfbe98381485c8205'),('qa-artifact.json',17003830265,'cabinet117-predeploy-qa','3d57a70a0d6f3bde094b2bab505b7c79237e56191fd342c2a47b7b88085b357e')]:
+              a=json.load(open(filename))
+              assert a['id']==aid and a['name']==name and a['digest']=='sha256:'+digest and not a['expired'] and a['workflow_run']['id']==49802097541
+          PY
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17004385039/zip" > release.zip
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17003830265/zip" > qa.zip
+          echo 'f117acc0f26e745b5ec49257a30ed0ba348a806bfaa6e0fbfbe98381485c8205  release.zip' | sha256sum -c -
+          echo '3d57a70a0d6f3bde094b2bab505b7c79237e56191fd342c2a47b7b88085b357e  qa.zip' | sha256sum -c -
+          python3 - <<'PY'
+          import json,zipfile,tarfile
+          with zipfile.ZipFile('qa.zip') as z:
+              p=next(n for n in z.namelist() if n.endswith('/race122-results.json'))
+              rows=json.loads(z.read(p))
+              assert len(rows)==2 and {r['actualRace'] for r in rows}=={'win','loss'}
+              assert all(r['nineHorseStyles']==9 and r['middleField']==4 and r['recordsUnchanged'] and r['embedded'] and r['worldAndDirt'] and r['reducedAndAnimated'] and not r['errors'] and r['sequence']==['start','middle','corner','final','finish'] for r in rows)
+          with zipfile.ZipFile('release.zip') as z:
+              files=[i for i in z.infolist() if not i.is_dir()]
+              assert len(files)==1 and files[0].filename=='artifact.tar'
+              with z.open(files[0]) as r, open('artifact.tar','wb') as w:
+                  import shutil
+                  shutil.copyfileobj(r,w)
+          with tarfile.open('artifact.tar','r:') as tar:
+              entries={i.name.removeprefix('./'):i for i in tar.getmembers()}
+              for name in ['index.html','release.json','race122.js']:
+                  assert entries[name].isfile()
+              release=json.load(tar.extractfile(entries['release.json']))
+              assert release['version']=='1.22' and release['cinema_revision']=='1.22' and release['rush_change_button_removed'] is True and release['validated_run']==49692310433
+          print('Exact game bundle and completed QA verified. No source rebuild or changes.')
+          PY
+      - name: Republish the verified Pages artifact without rebuilding it
+        id: upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: github-pages
+          path: artifact.tar
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - name: Allow artifact indexing to settle before the separate deploy job
+        run: sleep 60
+  deploy:
+    needs: stage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      pages: write
+      id-token: write
+      actions: read
+      contents: read
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v5
+      - name: Deploy verified v1.22
+        uses: actions/deploy-pages@v4
+        id: deployment
+  verify-public:
+    needs: deploy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Verify actual public release and camera script
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 20); do
+            if curl -fsS "https://drifttv5657.github.io/dream-derby/release.json?verify=$GITHUB_RUN_ID-$i" -o /tmp/release.json &&
+              python3 -c 'import json;d=json.load(open("/tmp/release.json"));assert d["version"]=="1.22" and d["cinema_revision"]=="1.22" and d["rush_change_button_removed"] and d["validated_run"]==49692310433'; then
+              curl -fsS "https://drifttv5657.github.io/dream-derby/" -o /tmp/index.html
+              grep -F 'race122.js' /tmp/index.html >/dev/null
+              curl -fsS "https://drifttv5657.github.io/dream-derby/race122.js" -o /tmp/race122.js
+              grep -F 'DD122Info' /tmp/race122.js >/dev/null
+              echo 'Public Dream Derby v1.22 verified.'
+              exit 0
+            fi
+            sleep 10
+          done
+          exit 1
