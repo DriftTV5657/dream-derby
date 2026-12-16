@@ -1,5 +1,5 @@
 name: Dream Derby Pages
-# v1.23: articulated race motion, ground framing, readable hooves and reduced-motion regression
+# v1.23.1: original character artwork restoration, subtle motion, ground framing, readable hooves and reduced-motion regression
 on:
   workflow_dispatch:
   workflow_run:
@@ -623,17 +623,17 @@ jobs:
           cp ../race119-source/patches/browser-race123.cjs race123.cjs
           node race123.cjs
           cp ../race119-source/patches/browser-race122.cjs race122.cjs
-          sed -i 's/ドリームダービー | v1.22/ドリームダービー | v1.23/g' race122.cjs
+          sed -i 's/ドリームダービー | v1.22/ドリームダービー | v1.23.1/g' race122.cjs
           node race122.cjs
           node quality118.cjs
           cp ../race119-source/patches/browser-race119.cjs race119.cjs
-          sed -i 's/ドリームダービー | v1.19/ドリームダービー | v1.23/g' race119.cjs
+          sed -i 's/ドリームダービー | v1.19/ドリームダービー | v1.23.1/g' race119.cjs
           node race119.cjs
           cp ../race119-source/patches/browser-character120.cjs character120.cjs
-          sed -i 's/ドリームダービー | v1.20/ドリームダービー | v1.23/g' character120.cjs
+          sed -i 's/ドリームダービー | v1.20/ドリームダービー | v1.23.1/g' character120.cjs
           node character120.cjs
           cp ../race119-source/patches/browser-sp121.cjs sp121.cjs
-          sed -i 's/ドリームダービー | v1.21/ドリームダービー | v1.23/g' sp121.cjs
+          sed -i 's/ドリームダービー | v1.21/ドリームダービー | v1.23.1/g' sp121.cjs
           node sp121.cjs
           export SITE_URL=http://127.0.0.1:8765/?tools=1
           cat > rush-button-hotfix.cjs <<'JS'
@@ -722,7 +722,7 @@ jobs:
           RUN: ${{ needs.approved.outputs.run }}
         run: |
           curl --retry 8 --retry-delay 5 --retry-all-errors -fsS 'https://drifttv5657.github.io/dream-derby/release.json' | tee /tmp/release.json
-          python3 -c 'import json,os; d=json.load(open("/tmp/release.json")); assert d.get("base_version",d["version"])==os.environ["VERSION"] and d["validated_run"]==int(os.environ["RUN"]); assert os.environ["VERSION"]!="1.17" or (d.get("quality_revision")=="1.18" and d.get("race_revision")=="1.19" and d.get("character_revision")=="1.20" and d.get("sp_revision")=="1.21" and d.get("cinema_revision")=="1.22" and d.get("motion_revision")=="1.23" and d.get("articulated_race") is True and d["version"]=="1.23"); assert os.environ["VERSION"]!="1.17" or (d.get("rush_change_button_removed") is True and d.get("rush113_sha256")=="89fff649b9460af1cb147aa910c80ecfd3b2d9268b4fbc60c841bc813b52350b")'
+          python3 -c 'import json,os; d=json.load(open("/tmp/release.json")); assert d.get("base_version",d["version"])==os.environ["VERSION"] and d["validated_run"]==int(os.environ["RUN"]); assert os.environ["VERSION"]!="1.17" or (d.get("quality_revision")=="1.18" and d.get("race_revision")=="1.19" and d.get("character_revision")=="1.20" and d.get("sp_revision")=="1.21" and d.get("cinema_revision")=="1.22" and d.get("motion_revision")=="1.23.1" and d.get("articulated_race") is False and d.get("original_race_art") is True and d["version"]=="1.23.1"); assert os.environ["VERSION"]!="1.17" or (d.get("rush_change_button_removed") is True and d.get("rush113_sha256")=="89fff649b9460af1cb147aa910c80ecfd3b2d9268b4fbc60c841bc813b52350b")'
       - name: Install Chromium
         run: |
           sudo apt-get update -qq
