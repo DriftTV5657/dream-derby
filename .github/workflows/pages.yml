@@ -1,4 +1,5 @@
 name: Dream Derby Pages
+# v1.22: LCD-safe final camera and exact venue surface classification
 on:
   workflow_dispatch:
   workflow_run:
