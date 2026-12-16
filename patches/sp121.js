@@ -77,12 +77,12 @@
  #movie10 .dd121-top{position:absolute;left:3%;right:3%;top:4%;display:flex;justify-content:space-between;align-items:center;gap:2%;z-index:4}
  #movie10 .dd121-top span{max-width:66%;font-weight:850;font-size:clamp(8px,3.2cqw,14px);line-height:1.25;border-left:3px solid var(--sp-color);padding:2px 5px;background:#06101be8;color:#fff;white-space:normal}
  #movie10 .dd121-top .dd121-route{max-width:42%;border:1px solid #c5d0cf70;color:#e9e5d6;text-align:right;font-size:clamp(7px,2.6cqw,12px)}
- #movie10 .dd121-stage{position:absolute;inset:14% 4% 26%;display:flex;align-items:center;justify-content:center;z-index:1;gap:3%}
+ #movie10 .dd121-stage{position:absolute;inset:18% 4% 28%;display:flex;align-items:center;justify-content:center;z-index:1;gap:3%}
  #movie10 .dd121-stage img{object-fit:contain;width:47%;height:100%;filter:drop-shadow(0 5px 4px #0009);animation:dd121Character .46s ease-out both}
  #movie10 .dd121-stage img[hidden],#movie10 .dd121-name[hidden]{display:none!important}
  #movie10 .dd121-stage .dd121-other{width:41%;height:90%;animation-delay:.07s}
  #movie10 .dd121-emblem{display:none}
- #movie10 .dd121-scene[data-layout=memory] .dd121-stage{inset:15% 5% 28%;gap:9%}
+ #movie10 .dd121-scene[data-layout=memory] .dd121-stage{inset:18% 5% 28%;gap:9%}
  #movie10 .dd121-scene[data-layout=memory] .dd121-back{filter:saturate(.87) brightness(1.09)}
  #movie10 .dd121-scene[data-layout=memory] .dd121-shade{background:linear-gradient(180deg,#fff0 0%,transparent 54%,#211624e8 90%)}
  #movie10 .dd121-scene[data-layout=sprint] .dd121-stage{justify-content:space-between;align-items:flex-end}
@@ -100,7 +100,7 @@
  #movie10 .dd121-scene[data-layout=quiet] .dd121-back{filter:brightness(.78) saturate(.7)}
  #movie10 .dd121-scene[data-layout=mentor] .dd121-stage{justify-content:space-around}
  #movie10 .dd121-scene[data-layout=mentor] .dd121-hero{width:52%}
- #movie10 .dd121-scene[data-layout=matchup] .dd121-stage{gap:7%;inset:15% 3% 27%}
+ #movie10 .dd121-scene[data-layout=matchup] .dd121-stage{gap:7%;inset:18% 3% 28%}
  #movie10 .dd121-scene[data-layout=matchup] .dd121-stage img{width:42%;height:95%}
  #movie10 .dd121-scene[data-layout=matchup] .dd121-emblem{display:block;position:absolute;left:50%;top:48%;transform:translate(-50%,-50%);font-size:clamp(12px,6.8cqw,30px);font-style:italic;font-weight:1000;color:#fff9e8;text-shadow:0 2px 3px #121212;background:#101820df;border:1px solid #d9d6b9;padding:1px 5px;border-radius:3px}
  #movie10 .dd121-scene[data-layout=ending] .dd121-stage{justify-content:space-around}
