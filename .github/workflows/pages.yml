@@ -281,6 +281,63 @@ jobs:
             lcd-fix-source/*.png
             lcd-fix-source/*results.json
           if-no-files-found: ignore
+      - name: Remove in-RUSH character change button from verified archive
+        if: ${{ needs.approved.outputs.version == '1.17' }}
+        run: |
+          set -eu
+          python3 - site <<'PY'
+          from pathlib import Path
+          import hashlib,re,sys
+          p=Path(sys.argv[1])/'rush113.js'
+          assert hashlib.sha256(p.read_bytes()).hexdigest()=='0858708002e8faad09e6a743c5d1ada67b01e96ebd7f47b33671b6741d0bec3d'
+          s=p.read_text()
+          def one(old,new):
+              global s
+              assert s.count(old)==1,old
+              s=s.replace(old,new)
+          one(""" const change115=document.createElement('button');change115.id='dd115Change';change115.type='button';change115.hidden=true;change115.textContent='RUSH キャラ変更';
+           $('pause').after(change115);
+           const current115=document.createElement('small');current115.id='dd115Current';change115.after(current115);""",
+          """ const current115=document.createElement('small');current115.id='dd115Current';current115.hidden=true;$('pause').after(current115);""")
+          one('#dd115Change[hidden],','')
+          one('#dd115Change{background:#513b65;border:1px solid #e5c8ff;color:#fff;padding:5px;font-weight:bold}','')
+          one('let selection115=null,choice115=0,timer115=null,queued115=false,savedPause115=false;', 'let selection115=null,choice115=0,timer115=null;')
+          one("  if(session.context==='mid'){paused=savedPause115;update();if(!paused&&!busy&&queue.length)consume();}\n",'')
+          one("   if(context==='mid'){savedPause115=paused;paused=true;}\n",'')
+          start=s.index(' change115.onclick=()=>{')
+          end=s.index(' window.DD115SelectInfo=',start)
+          s=s[:start]+""" // Hold dispatch must not run across the entry selection boundary.
+           const consume115=consume;
+           consume=function(){
+            if(selection115)return;
+            return consume115();
+           };
+           setInterval(()=>{
+            const eligible=DD113.isRush(state.mode)&&!demoActive;
+            current115.hidden=!eligible;
+            if(eligible)current115.textContent='主役：'+choices115[pick][0];
+           },100);
+          """+s[end:]
+          one('queued:queued115','queued:false')
+          one("if(!demoActive&&DD113.isRush(next)){queued115=false;await open115('entry',pick);}", "if(!demoActive&&DD113.isRush(next)){await open115('entry',pick);}")
+          assert not re.search(r"dd115Change|change115|queued115|savedPause115|open115\('mid'",s)
+          p.write_text(s)
+          print('Removed RUSH reselect button and queued mid-RUSH pathway. Entry selection remains.')
+
+          h=p.parent/'index.html'
+          t=h.read_text()
+          assert t.count('<title>P ドリームダービー | v1.6</title>')==1
+          assert t.count('<script src="rush113.js">')==1
+          h.write_text(t.replace('<title>P ドリームダービー | v1.6</title>','<title>P ドリームダービー | v1.17</title>').replace('<script src="rush113.js">','<script src="rush113.js?rev=117-rush-button">'))
+          import json
+          r=p.parent/'release.json'
+          m=json.loads(r.read_text())
+          m['rush_change_button_removed']=True
+          m['rush113_sha256']=hashlib.sha256(p.read_bytes()).hexdigest()
+          assert m['rush113_sha256']=='89fff649b9460af1cb147aa910c80ecfd3b2d9268b4fbc60c841bc813b52350b'
+          r.write_text(json.dumps(m)+'\n')
+          PY
+          node --check site/rush113.js
       - name: Checkout exact approved cabinet and regression tests
         if: ${{ needs.approved.outputs.version == '1.17' }}
         uses: actions/checkout@v4
@@ -291,7 +348,7 @@ jobs:
         if: ${{ needs.approved.outputs.version == '1.17' }}
         with:
           node-version: '22'
-      - name: Pre-deploy full cabinet, WORLD and recovery regression
+      - name: Pre-deploy focused RUSH character selection regression
         if: ${{ needs.approved.outputs.version == '1.17' }}
         working-directory: cabinet-release-source
         timeout-minutes: 25
@@ -306,9 +363,44 @@ jobs:
           trap 'kill "$server" || true' EXIT
           curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8765/ -o /dev/null
           export SITE_URL=http://127.0.0.1:8765/
-          node patches/browser-cabinet117.cjs
-          node patches/browser-world116.cjs
-          node patches/browser115.cjs
+          cat > rush-button-hotfix.cjs <<'JS'
+          const {chromium}=require('playwright'),a=require('node:assert/strict'),fs=require('node:fs');
+          (async()=>{
+           const b=await chromium.launch({headless:true,args:['--autoplay-policy=no-user-gesture-required']});
+           const rows=[];
+           try{for(const viewport of [{width:1440,height:900},{width:390,height:844}]){
+            const p=await b.newPage({viewport});const errors=[];p.on('pageerror',e=>errors.push(String(e)));
+            await p.goto(process.env.SITE_URL,{waitUntil:'load'});
+            await p.evaluate(()=>{$('sound').checked=false;$('voice').checked=false;$('music').checked=false;$('filmOn16').checked=false;state.mode='rush';update()});
+            await p.locator('#dd115Current').waitFor({state:'visible',timeout:10000});
+            a.equal(await p.locator('#dd115Change').count(),0);
+            a.equal(await p.getByRole('button',{name:'RUSH キャラ変更',exact:true}).count(),0);
+            a.equal(await p.evaluate(()=>DD115SelectInfo().open),false);
+            a(await p.locator('#start').isVisible());a(await p.locator('#pause').isVisible());
+            await p.locator('.dg117').screenshot({path:'DreamGate_Rush_NoChange_'+viewport.width+'.png'});
+            await p.evaluate(()=>{state.mode='upper';update()});await p.waitForTimeout(200);
+            a.equal(await p.locator('#dd115Change').count(),0);
+            a.equal(await p.evaluate(()=>DD115SelectInfo().open),false);
+            await p.evaluate(()=>{state.mode='rush';update();void entry10(6,'rush','normal')});
+            await p.locator('#dd115Select').waitFor({state:'visible',timeout:10000});
+            a.equal(await p.locator('#dd115Choices button').count(),10);
+            a.equal(await p.evaluate(()=>DD115SelectInfo().context),'entry');
+            const snapshot=await p.evaluate(()=>JSON.stringify({state,queue,fired,paidBalls}));
+            await p.locator('#dd115Choices button').nth(2).click();
+            a.equal(await p.evaluate(()=>DD115SelectInfo().choice),2);
+            a.equal(await p.evaluate(()=>JSON.stringify({state,queue,fired,paidBalls})),snapshot);
+            await p.locator('#dd115Confirm').click();
+            a.equal(await p.evaluate(()=>DD115SelectInfo().open),false);
+            a.equal(await p.evaluate(()=>DD115SelectInfo().pick),2);
+            a.equal(await p.evaluate(()=>localStorage.getItem('dd113-character')),'2');
+            a.equal(await p.locator('#dd115Change').count(),0);
+            a.deepEqual(errors,[]);
+            rows.push({viewport,rushButtonAbsent:true,upperButtonAbsent:true,entrySelection:true,unchangedGameState:true,selectedCharacterSaved:true,pageErrors:errors});
+            console.log(JSON.stringify(rows.at(-1)));await p.close();
+           }}finally{await b.close();fs.writeFileSync('rush-button-results.json',JSON.stringify(rows,null,2));}
+          })().catch(e=>{console.error(e);process.exitCode=1;});
+          JS
+          node rush-button-hotfix.cjs
       - uses: actions/upload-artifact@v4
         if: ${{ always() && needs.approved.outputs.version == '1.17' }}
         with:
@@ -343,7 +435,7 @@ jobs:
           RUN: ${{ needs.approved.outputs.run }}
         run: |
           curl --retry 8 --retry-delay 5 --retry-all-errors -fsS 'https://drifttv5657.github.io/dream-derby/release.json' | tee /tmp/release.json
-          python3 -c 'import json,os; d=json.load(open("/tmp/release.json")); assert d["version"]==os.environ["VERSION"] and d["validated_run"]==int(os.environ["RUN"])'
+          python3 -c 'import json,os; d=json.load(open("/tmp/release.json")); assert d["version"]==os.environ["VERSION"] and d["validated_run"]==int(os.environ["RUN"]); assert os.environ["VERSION"]!="1.17" or (d.get("rush_change_button_removed") is True and d.get("rush113_sha256")=="89fff649b9460af1cb147aa910c80ecfd3b2d9268b4fbc60c841bc813b52350b")'
       - name: Install Chromium
         run: |
           sudo apt-get update -qq
@@ -356,6 +448,44 @@ jobs:
         run: |
           set -eu
           if [ "${{ needs.approved.outputs.version }}" = '1.17' ]; then
+          cat > rush-button-hotfix.cjs <<'JS'
+          const {chromium}=require('playwright'),a=require('node:assert/strict'),fs=require('node:fs');
+          (async()=>{
+           const b=await chromium.launch({headless:true,args:['--autoplay-policy=no-user-gesture-required']});
+           const rows=[];
+           try{for(const viewport of [{width:1440,height:900},{width:390,height:844}]){
+            const p=await b.newPage({viewport});const errors=[];p.on('pageerror',e=>errors.push(String(e)));
+            await p.goto(process.env.SITE_URL,{waitUntil:'load'});
+            await p.evaluate(()=>{$('sound').checked=false;$('voice').checked=false;$('music').checked=false;$('filmOn16').checked=false;state.mode='rush';update()});
+            await p.locator('#dd115Current').waitFor({state:'visible',timeout:10000});
+            a.equal(await p.locator('#dd115Change').count(),0);
+            a.equal(await p.getByRole('button',{name:'RUSH キャラ変更',exact:true}).count(),0);
+            a.equal(await p.evaluate(()=>DD115SelectInfo().open),false);
+            a(await p.locator('#start').isVisible());a(await p.locator('#pause').isVisible());
+            await p.locator('.dg117').screenshot({path:'DreamGate_Rush_NoChange_'+viewport.width+'.png'});
+            await p.evaluate(()=>{state.mode='upper';update()});await p.waitForTimeout(200);
+            a.equal(await p.locator('#dd115Change').count(),0);
+            a.equal(await p.evaluate(()=>DD115SelectInfo().open),false);
+            await p.evaluate(()=>{state.mode='rush';update();void entry10(6,'rush','normal')});
+            await p.locator('#dd115Select').waitFor({state:'visible',timeout:10000});
+            a.equal(await p.locator('#dd115Choices button').count(),10);
+            a.equal(await p.evaluate(()=>DD115SelectInfo().context),'entry');
+            const snapshot=await p.evaluate(()=>JSON.stringify({state,queue,fired,paidBalls}));
+            await p.locator('#dd115Choices button').nth(2).click();
+            a.equal(await p.evaluate(()=>DD115SelectInfo().choice),2);
+            a.equal(await p.evaluate(()=>JSON.stringify({state,queue,fired,paidBalls})),snapshot);
+            await p.locator('#dd115Confirm').click();
+            a.equal(await p.evaluate(()=>DD115SelectInfo().open),false);
+            a.equal(await p.evaluate(()=>DD115SelectInfo().pick),2);
+            a.equal(await p.evaluate(()=>localStorage.getItem('dd113-character')),'2');
+            a.equal(await p.locator('#dd115Change').count(),0);
+            a.deepEqual(errors,[]);
+            rows.push({viewport,rushButtonAbsent:true,upperButtonAbsent:true,entrySelection:true,unchangedGameState:true,selectedCharacterSaved:true,pageErrors:errors});
+            console.log(JSON.stringify(rows.at(-1)));await p.close();
+           }}finally{await b.close();fs.writeFileSync('rush-button-results.json',JSON.stringify(rows,null,2));}
+          })().catch(e=>{console.error(e);process.exitCode=1;});
+          JS
+            node rush-button-hotfix.cjs
             node patches/browser-cabinet117.cjs
             node patches/browser-world116.cjs
             node patches/browser115.cjs
@@ -412,4 +542,5 @@ jobs:
             world116-results.json
             cabinet116-results.json
             cabinet117-results.json
+            rush-button-results.json
           if-no-files-found: ignore
