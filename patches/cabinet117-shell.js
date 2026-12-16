@@ -125,3 +125,51 @@
  const style=document.createElement('style');style.textContent="\n.dg117 .dg117-lightglass{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;overflow:hidden}\n.dg117 .dg117-lightglass path{fill:var(--dg-light);stroke:var(--dg-light);stroke-width:1;opacity:.16;transition:opacity .25s,fill .25s}\n.dg117[data-dg-active] .dg117-lightglass path,.dg117[data-dg-push] .dg117-lightglass path{opacity:.82;filter:drop-shadow(0 0 4px var(--dg-light));stroke:#fff5ce}\n.dg117[data-dg-active=rainbow] .dg117-lightglass path{fill:hsl(calc(var(--lens-index)*41deg),85%,65%);stroke:#fff;opacity:.88;filter:drop-shadow(0 0 5px #f8f5de)}\n.dg117[data-dg-muted] .dg117-lightglass path{opacity:0;filter:none}\n@media(prefers-reduced-motion:reduce){.dg117 .dg117-lightglass path{transition:none;filter:none}}\n";document.head.append(style);
  cab.dataset.dg117Lighting='ready';
 })();
+
+/* DREAM GATE: recessed race-gate reveal. An original trophy medallion, behind
+   a smoked display window and two mechanical shutters. Existing gate event only;
+   no lottery, payout, ball physics or input handling changes. */
+(()=>{
+ const cab=document.querySelector('.dg117'),mech=cab?.querySelector('.dg-mech');
+ if(!mech||mech.querySelector('.dg117-recess'))return;
+ const rear=document.createElement('div');
+ rear.className='dg117-recess';rear.setAttribute('aria-hidden','true');
+ rear.innerHTML='<div class="dg117-rear-bay"><i class="dg117-rear-lamp"></i><div class="dg117-medallion"><i class="dg117-medallion-rim"></i><div class="dg117-cup"><i></i><b></b><em></em></div><div class="dg117-crest-name">DREAM GATE</div></div><i class="dg117-rear-lamp"></i></div><div class="dg117-rear-glass"></div>';
+ mech.insertBefore(rear,mech.querySelector('.dg-door'));
+ const style=document.createElement('style');
+ style.textContent=`
+ /* A deeper industrial shell, keeping the cabinet and LCD geometry untouched. */
+ .dg116.dg117{background:linear-gradient(100deg,#050807 0%,#414945 3%,#151b19 7%,#293c30 13%,#080e0c 26%,#11221a 50%,#080e0c 74%,#293c30 86%,#151b19 93%,#414945 97%,#050807);border-color:#a7a99b;box-shadow:0 0 0 2px #101512,0 0 0 5px #888b7c,0 20px 45px #000c,inset 0 3px 5px #fff5}
+ .dg117 .inner{background:linear-gradient(150deg,#65716a 0%,#293b31 4%,#0a1510 13%,#070c09 76%,#354d3e 97%,#101914);border-color:#b9a67a}
+ .dg117 .board{box-shadow:0 0 0 2px #090a09,0 0 0 5px #a6a99f,0 0 0 7px #323d37,0 0 0 9px #090d0a,inset 0 0 14px #02100d}
+ .dg117 .board .lcd{box-shadow:0 0 0 2px #c0c8bd,0 0 0 4px #504b38,0 1px 0 6px #b8a275,0 4px 8px 5px #0008,inset 0 0 10px #000}
+ .dg117 .dg-rail{border-color:#bec3b7;background:linear-gradient(90deg,#060908,#e3e6dc 10%,#343e37 24%,#182a20 53%,#242e27 78%,#a3aa9f 93%,#111612)}
+ .dg117 .dg-rail i{height:7.4%;background-image:linear-gradient(110deg,#edf9f8aa 0%,#fff0 22%,#fff3 46%,#0005 49%,#fff4 81%,#090d0c77 100%)}
+ .dg117 .controls{background:linear-gradient(135deg,#646e64,#25352a 8%,#0d1710 27%,#17261b 63%,#465447 95%,#111710)}
+ .dg117 .controls .push{background:radial-gradient(ellipse at 50% 8%,#fffdeb 0%,#f8dd9c 11%,#bc8839 29%,#8b5928 52%,#553514 77%,#231509 98%) padding-box,var(--gold117) border-box;text-shadow:0 1px #f9dca2}
+ .dg117 .dg117-recess{position:absolute;inset:9% 0 8%;z-index:0;overflow:hidden;visibility:hidden;opacity:0;background:#020906;pointer-events:none}
+ .dg117 .dg117-rear-bay{position:absolute;inset:2%;display:grid;grid-template-columns:9% 1fr 9%;align-items:center;justify-items:center;border:3px ridge #87938a;border-radius:5px;background:repeating-linear-gradient(125deg,#0b1811 0 8%,#14271c 8% 9%,#0d1811 9% 16%);box-shadow:inset 0 0 17px #000}
+ .dg117 .dg117-rear-lamp{height:72%;width:43%;border-radius:3px;border:1px solid #9ba99a;background:linear-gradient(90deg,#223d28,#cbf8b2 41%,#f6ffca 52%,#487f43);box-shadow:0 0 8px #aaff90}
+ .dg117 .dg117-medallion{position:relative;width:68%;aspect-ratio:1;max-height:94%;display:grid;place-items:center;border-radius:50%;background:conic-gradient(from 30deg,#24170a,#ffe9a6,#80571d,#fff3c3,#a27635,#26190b,#d3aa63,#fce8af,#342109);box-shadow:0 4px 0 #6d4c1d,0 7px 8px #000,inset 0 0 0 2px #ffffc0;transform:scale(.82);opacity:.85}
+ .dg117 .dg117-medallion-rim{position:absolute;inset:9%;border-radius:50%;border:2px ridge #f9df96;background:radial-gradient(circle at 40% 32%,#41674c,#173b29 50%,#07130d 91%);box-shadow:inset 0 2px 7px #000,0 0 0 2px #61431b}
+ .dg117 .dg117-cup{position:absolute;inset:17% 20% 29%;filter:drop-shadow(0 3px 1px #030905)}
+ .dg117 .dg117-cup:before,.dg117 .dg117-cup:after{content:'';position:absolute;top:11%;width:29%;height:42%;border:clamp(2px,1cqw,5px) solid #d7b472;border-radius:9px 9px 45% 45%;box-shadow:inset 0 0 2px #552e06,0 1px #fff0b3}
+ .dg117 .dg117-cup:before{left:0;transform:rotate(-13deg)}.dg117 .dg117-cup:after{right:0;transform:rotate(13deg)}
+ .dg117 .dg117-cup i,.dg117 .dg117-cup b,.dg117 .dg117-cup em{position:absolute;display:block;background:linear-gradient(100deg,#926429,#fff6bd 18%,#c88e38 37%,#f8e09b 54%,#7c4b17 80%,#d6ae63)}
+ .dg117 .dg117-cup i{inset:4% 20% 36%;clip-path:polygon(0 0,100% 0,92% 50%,69% 87%,50% 100%,31% 87%,8% 50%);border-top:2px solid #fff1c2;z-index:1}
+ .dg117 .dg117-cup b{top:58%;bottom:13%;left:41%;right:41%;border-radius:0 0 40% 40%}
+ .dg117 .dg117-cup em{bottom:5%;height:12%;left:20%;right:20%;border-radius:20% 20% 4% 4%;border-bottom:1px solid #422b0e}
+ .dg117 .dg117-crest-name{position:absolute;bottom:16%;font:900 clamp(7px,3.5cqw,15px) Georgia,serif;letter-spacing:.06em;color:#fff0b3;text-shadow:0 1px 2px #000;white-space:nowrap}
+ .dg117 .dg117-rear-glass{position:absolute;inset:0;box-shadow:inset 0 0 12px #07140d;background:linear-gradient(125deg,#d7fff022 0 17%,#fff0 18% 51%,#c5ffda14 52% 57%,#fff0 58%);pointer-events:none}
+ .dg117 .dg-mech.on[data-kind=gate] .dg117-recess{visibility:visible;opacity:1;animation:dg117Bay 1.05s linear both}
+ .dg117 .dg-mech.on[data-kind=gate] .dg117-medallion{animation:dg117Crest 1.05s cubic-bezier(.18,.8,.3,1) both}
+ .dg117 .dg-mech.on[data-kind=gate] .dg-door{z-index:2;animation:dg117GateCloseOpen 1.05s ease-in-out both;transform:translateX(var(--dg117-door-out))}
+ .dg117 .dg-door.left{--dg117-door-out:-106%;--dg117-door-part:-89%}.dg117 .dg-door.right{--dg117-door-out:106%;--dg117-door-part:89%}
+ .dg117 .dg-mech.on[data-kind=gate] .dg-gateword{visibility:hidden}
+ @keyframes dg117GateCloseOpen{0%{transform:translateX(var(--dg117-door-out))}22%,30%{transform:translateX(0)}52%,90%{transform:translateX(var(--dg117-door-part))}100%{transform:translateX(var(--dg117-door-out))}}
+ @keyframes dg117Crest{0%,24%{transform:scale(.68);opacity:.3}53%,84%{transform:scale(1);opacity:1}100%{transform:scale(.86);opacity:.6}}
+ @keyframes dg117Bay{0%,18%{opacity:0}30%,84%{opacity:1}100%{opacity:0}}
+ @media(max-width:760px){.dg116.dg117{box-shadow:0 0 0 1px #141814,0 0 0 2px #9aa59a,0 8px 15px #000a}.dg117 .board{box-shadow:0 0 0 1px #080b09,0 0 0 3px #9fa79e}.dg117 .board .lcd{box-shadow:0 0 0 1px #c0c8bd,0 0 0 2px #504b38,0 1px 3px 2px #0008}.dg117 .dg117-rear-bay{border-width:2px}}
+ `;
+ document.head.append(style);mech.dataset.dg117Recess='ready';
+})();
