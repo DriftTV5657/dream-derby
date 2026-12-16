@@ -14,7 +14,7 @@ one("if(/400/.test(o.mark||''))","if(/1000/.test(o.mark||''))return 'middle';if(
 one("phase!=='start'&&phase!=='corner'","phase!=='start'&&phase!=='corner'&&phase!=='middle'")
 one("let x1,x2,y1,y2,cam;","if(['start','middle','corner'].includes(phase)&&B[o.bg])$('mback10').style.backgroundImage=`url('${B[o.bg]}')`;\n  let x1,x2,y1,y2,cam;")
 one("}else if(phase==='corner'){","}else if(phase==='middle'){\n   cam='wide';x1=Math.min(64,Math.max(30,48+diff*.87));x2=Math.min(72,Math.max(31,48-diff*.87));y1=57;y2=37;\n   setHorse(hero,n,(reduced?stillArt12:runArt12)[n],x1,y1);setHorse(rival,op,(reduced?stillArt12:runArt12)[op],x2,y2);\n  }else if(phase==='corner'){")
-one("y1=55;y2=36;","y1=64;y2=31;")
+one("y1=55;y2=36;","y1=60;y2=36;")
 one("phase==='start'?'後方カメラ':phase==='corner'","phase==='start'?'後方カメラ':phase==='middle'?'向正面・遠景':phase==='corner'")
 one("phase==='start'?'START':phase==='corner'","phase==='start'?'START':phase==='middle'?'残り1000m':phase==='corner'")
 one("phase==='start'?8:phase==='corner'?72","phase==='start'?8:phase==='middle'?50:phase==='corner'?72")
