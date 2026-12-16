@@ -1,5 +1,5 @@
 name: Dream Derby Pages
-# v1.22: LCD-safe final camera and exact venue surface classification
+# v1.22: LCD-safe cameras, preserve original venue-specific art and surface
 on:
   workflow_dispatch:
   workflow_run:
@@ -620,6 +620,8 @@ jobs:
           }
           }finally{await b.close();fs.writeFileSync('qa/quality118-results.json',JSON.stringify(rows,null,2))}})().catch(e=>{console.error(e);process.exitCode=1})
           JS
+          cp ../race119-source/patches/browser-race122.cjs race122.cjs
+          node race122.cjs
           node quality118.cjs
           cp ../race119-source/patches/browser-race119.cjs race119.cjs
           sed -i 's/ドリームダービー | v1.19/ドリームダービー | v1.22/g' race119.cjs
@@ -630,8 +632,6 @@ jobs:
           cp ../race119-source/patches/browser-sp121.cjs sp121.cjs
           sed -i 's/ドリームダービー | v1.21/ドリームダービー | v1.22/g' sp121.cjs
           node sp121.cjs
-          cp ../race119-source/patches/browser-race122.cjs race122.cjs
-          node race122.cjs
           export SITE_URL=http://127.0.0.1:8765/?tools=1
           cat > rush-button-hotfix.cjs <<'JS'
           const {chromium}=require('playwright'),a=require('node:assert/strict'),fs=require('node:fs');
