@@ -25,7 +25,7 @@ for(const viewport of [{width:1440,height:900},{width:390,height:844}]){
   a(await p.evaluate(()=>[...document.querySelectorAll('.dd122-pack'),$('mhorse10'),$('mrival10')].every(e=>e.src.includes('_still.webp'))&&getComputedStyle(document.querySelector('.dd122-ground')).animationName==='none'));
  }
  // WORLD and dirt use their own existing backgrounds instead of the daytime plate.
- const world=await show({n:7,op:6,bg:4,route:'world',tag:'WORLD DREAM RUSH'});a(!world.bg.includes('race119_homestretch'));const dirt=await show({n:4,op:6,bg:4,route:'normal',tag:'ダート決戦'});a.equal(dirt.cinema.surface,'dirt');a(!dirt.bg.includes('race119_homestretch'));const night=await show({n:6,op:9,bg:4,route:'normal',tag:'ナイター競馬場'});a.equal(night.cinema.surface,'turf');
+ const world=await show({n:7,op:6,bg:4,route:'world',tag:'WORLD DREAM RUSH'});a(!world.bg.includes('race119_homestretch'));a(await p.evaluate(()=>$('mback10').style.backgroundImage.includes(art11('world','向正面',4,'race'))));const dirt=await show({n:4,op:6,bg:4,route:'normal',tag:'ダート決戦'});a.equal(dirt.cinema.surface,'dirt');a(!dirt.bg.includes('race119_homestretch'));const night=await show({n:6,op:9,bg:4,route:'normal',tag:'ナイター競馬場'});a.equal(night.cinema.surface,'turf');
  await p.evaluate(()=>{$('motion09').checked=false;document.body.classList.remove('motion09');$('motion09').dispatchEvent(new Event('change'));});
  await show();await decode();a(await p.evaluate(()=>[...document.querySelectorAll('.dd122-pack'),$('mhorse10'),$('mrival10')].every(e=>/race12_\d+\.webp/.test(e.src))&&getComputedStyle(document.querySelector('.dd122-ground')).animationName==='dd122Track'));
  await p.waitForTimeout(240);await p.screenshot({path:'qa/DreamGate_122_Motion_'+viewport.width+'.png'});
