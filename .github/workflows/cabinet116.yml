@@ -2,14 +2,14 @@ name: v1.16 DREAM GATE cabinet candidate
 on:
   workflow_dispatch:
   push:
-    branches: [main]
-    paths: ['.github/workflows/cabinet116.yml','patches/cabinet116.js','patches/cabinet116.py','patches/browser-cabinet116.cjs']
+    branches: [main, feature/cabinet-mechanical-effects]
+    paths: ['.github/workflows/cabinet116.yml','patches/cabinet116.js','patches/cabinet116.py','patches/browser-cabinet116.cjs','patches/browser116-fixed.cjs']
 permissions:
   contents: read
   actions: read
 concurrency:
-  group: cabinet116-candidate
-  cancel-in-progress: true
+  group: cabinet116-candidate-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   candidate:
     runs-on: ubuntu-24.04
@@ -29,6 +29,22 @@ jobs:
           echo 'd9f1610522e29267c7741849eee0a6e98f34febdb60731c5682b5cc0d8b46ece  /tmp/base.zip' | sha256sum -c -
           mkdir /tmp/site
           unzip -q /tmp/base.zip -d /tmp/site
+      - name: Inspect existing stage, input and RUSH rules
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          s=Path('/tmp/site/index.html').read_text()
+          lines=s.splitlines()
+          pattern=re.compile(r'world.?rush|ワールド.?ラッシュ|dream.?rush|ドリーム.?ラッシュ|rare.?stage|レアステージ|function\s+(?:draw|startBonus|entry10|push\w*|setStage\w*)\s*\(|(?:const|let)\s+(?:stages\w*|stageId|SPEC)\s*=',re.I)
+          count=0
+          for i,line in enumerate(lines):
+              for m in pattern.finditer(line):
+                  if count>=65: break
+                  print(f'L{i+1}: {line[max(0,m.start()-120):min(len(line),m.end()+420)]}')
+                  count+=1
+          print('stage and RUSH matching excerpts:',count)
+          PY
       - name: Apply cabinet and verify presentation-only changes
         run: |
           set -eu
