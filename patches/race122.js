@@ -24,8 +24,9 @@
   }
   const result=show(o),q=DD119RaceInfo().current;if(!q)return result;
   const phase=q.phase,n=q.hero,op=q.rival;
-  const rt=sceneRoute11?.route===q.route?sceneRoute11.title:profile10?.route===q.route?profile10.title:o.tag||'';
-  movie.dataset.dd122Scene=phase;movie.dataset.dd122Surface=/ダート|砂/.test(rt)||Number(o.bg)===4&&q.route==='normal'?'dirt':'turf';
+  const venue=sceneRoute11?.route===q.route?sceneRoute11:profile10?.route===q.route?profile10:null;
+  const rt=[venue?.title,venue?.distance,o.tag].filter(Boolean).join(' ');
+  movie.dataset.dd122Scene=phase;movie.dataset.dd122Surface=/ダート|砂/.test(rt)||q.route==='normal'&&n===4&&/STORY REACH/.test(o.tag||'')?'dirt':'turf';
   const i=phaseIndex[phase];hud.style.setProperty('--dd122-prog',i);
   [...hud.children].forEach((e,j)=>e.dataset.step=j===i?'now':j<i?'past':'next');
   if(phase==='middle'){
@@ -64,10 +65,10 @@
  #movie10[data-dd122-scene=middle] .pack0{left:72%;top:25%}
  #movie10[data-dd122-scene=middle] .pack1{left:23%;top:29%}
  #movie10[data-r119-camera=wide] .mhorse{width:37%!important;height:53%!important}
- #movie10[data-r119-camera=wide] .rival{width:33%!important;height:48%!important;z-index:3}
+ #movie10[data-r119-camera=wide] .mhorse.rival{width:33%!important;height:48%!important;z-index:3}
  #movie10[data-r119-camera=wide] .dd119-lineup{top:73%}
  #movie10[data-r119=final] .dd119-lineup{top:74%}
- #movie10[data-r119=final] .rival{height:49%!important}
+ #movie10[data-r119=final] .mhorse.rival{height:49%!important}
  #movie10[data-r119=final] .mhorse{height:64%!important}
  #movie10:is([data-r119=finish],[data-r119=photo-cross],[data-r119=photo]) .mhorse{height:44%!important}
  #movie10:is([data-r119=finish],[data-r119=photo-cross],[data-r119=photo]) .rival{height:43%!important}
