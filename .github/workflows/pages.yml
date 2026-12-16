@@ -353,7 +353,7 @@ jobs:
            assert s.count(old)==1,old
            s=s.replace(old,new)
           one('<title>P ドリームダービー | v1.17</title>','<title>P ドリームダービー | v1.18</title>')
-          one('DREAM GATE 筐体刷新 v1.16','DREAM GATE v1.18')
+          one('DREAM GATE 黄金馬筐体 v1.17','DREAM GATE v1.18')
           one("'use strict';const A=", "'use strict';const DD118_TEST=new URLSearchParams(location.search).get('ddtest')==='1', DD118_PLAY_KEY=DD118_TEST?'dd-v03-test':'dd-v03', DD118_CHAR_KEY=DD118_TEST?'dd113-character-test':'dd113-character';const A=")
           s=s.replace("localStorage.setItem('dd-v03',","localStorage.setItem(DD118_PLAY_KEY,").replace("localStorage.getItem('dd-v03')","localStorage.getItem(DD118_PLAY_KEY)")
           # Clarify unsaved counters, preserve original recovery behavior.
