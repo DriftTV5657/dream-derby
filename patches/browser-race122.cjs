@@ -18,7 +18,7 @@ for(const viewport of [{width:1440,height:900},{width:390,height:844}]){
   ['Finish',{mark:'',title:'先頭でゴールイン',sub:'FINISH',positions:[60,45]},'finish'],
   ['Photo',{mark:'',shot:'finish',title:'写真判定',sub:'着順確定までお待ちください'},'photo']
  ];
- for(const [name,o,phase] of captures){const q=await show(o);a.equal(q.frame.phase,phase);a.equal(q.cinema.phase,phase);a.equal(q.cinema.pack.length,phase==='middle'?2:0);a.equal(q.frame.rank,phase==='finish'?'hero':null);const g=await geom();a(g.lcd&&g.hero&&g.rival&&g.pack,JSON.stringify({name,viewport,g}));await decode();await p.locator('#lcd').scrollIntoViewIfNeeded();await p.screenshot({path:'qa/DreamGate_122_'+name+'_'+viewport.width+'.png'});}
+ for(const [name,o,phase] of captures){const q=await show(o);a.equal(q.frame.phase,phase);a.equal(q.cinema.phase,phase);a.equal(q.cinema.pack.length,phase==='middle'?2:0);if(phase==='middle')a(await p.evaluate(()=>getComputedStyle($('mback10')).backgroundSize==='auto 175%'&&getComputedStyle(document.querySelector('.dd122-shadow.hero')).display==='block'));a.equal(q.frame.rank,phase==='finish'?'hero':null);const g=await geom();a(g.lcd&&g.hero&&g.rival&&g.pack,JSON.stringify({name,viewport,g}));await decode();await p.locator('#lcd').scrollIntoViewIfNeeded();await p.screenshot({path:'qa/DreamGate_122_'+name+'_'+viewport.width+'.png'});}
  for(let n=1;n<=9;n++){
   const q=await show({n,op:n%9+1});a.equal(q.cinema.camera,'wide');a.equal(q.cinema.pack.length,2);a(!q.cinema.pack.includes(n)&&!q.cinema.pack.includes(n%9+1));a.equal(q.frame.rank,null);a.equal(q.frame.reduced,true);
   const gap=await p.evaluate(n=>(DD120Character(n).gap[0]+DD120Character(n).gap[1])/2,n);a.equal(Math.sign(q.frame.heroX-q.frame.rivalX),Math.sign(gap));
