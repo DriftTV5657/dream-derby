@@ -546,6 +546,10 @@ jobs:
           echo '94d50448c1fca267ac0831723018619811c1cac8f5bc69bbbab6edfa6b743643  site/assets/sp121_sakura.webp' | sha256sum -c -
           python3 race119-source/patches/patch121.py site
           node --check site/sp121.js
+          cp race119-source/patches/race122.js site/race122.js
+          python3 race119-source/patches/patch122.py site
+          node --check site/race119.js
+          node --check site/race122.js
       - name: Checkout exact approved cabinet and regression tests
         if: ${{ needs.approved.outputs.version == '1.17' }}
         uses: actions/checkout@v4
@@ -617,13 +621,16 @@ jobs:
           JS
           node quality118.cjs
           cp ../race119-source/patches/browser-race119.cjs race119.cjs
-          sed -i 's/ドリームダービー | v1.19/ドリームダービー | v1.21/g' race119.cjs
+          sed -i 's/ドリームダービー | v1.19/ドリームダービー | v1.22/g' race119.cjs
           node race119.cjs
           cp ../race119-source/patches/browser-character120.cjs character120.cjs
-          sed -i 's/ドリームダービー | v1.20/ドリームダービー | v1.21/g' character120.cjs
+          sed -i 's/ドリームダービー | v1.20/ドリームダービー | v1.22/g' character120.cjs
           node character120.cjs
           cp ../race119-source/patches/browser-sp121.cjs sp121.cjs
+          sed -i 's/ドリームダービー | v1.21/ドリームダービー | v1.22/g' sp121.cjs
           node sp121.cjs
+          cp ../race119-source/patches/browser-race122.cjs race122.cjs
+          node race122.cjs
           export SITE_URL=http://127.0.0.1:8765/?tools=1
           cat > rush-button-hotfix.cjs <<'JS'
           const {chromium}=require('playwright'),a=require('node:assert/strict'),fs=require('node:fs');
@@ -698,7 +705,7 @@ jobs:
           RUN: ${{ needs.approved.outputs.run }}
         run: |
           curl --retry 8 --retry-delay 5 --retry-all-errors -fsS 'https://drifttv5657.github.io/dream-derby/release.json' | tee /tmp/release.json
-          python3 -c 'import json,os; d=json.load(open("/tmp/release.json")); assert d.get("base_version",d["version"])==os.environ["VERSION"] and d["validated_run"]==int(os.environ["RUN"]); assert os.environ["VERSION"]!="1.17" or (d.get("quality_revision")=="1.18" and d.get("race_revision")=="1.19" and d.get("character_revision")=="1.20" and d.get("sp_revision")=="1.21" and d["version"]=="1.21"); assert os.environ["VERSION"]!="1.17" or (d.get("rush_change_button_removed") is True and d.get("rush113_sha256")=="89fff649b9460af1cb147aa910c80ecfd3b2d9268b4fbc60c841bc813b52350b")'
+          python3 -c 'import json,os; d=json.load(open("/tmp/release.json")); assert d.get("base_version",d["version"])==os.environ["VERSION"] and d["validated_run"]==int(os.environ["RUN"]); assert os.environ["VERSION"]!="1.17" or (d.get("quality_revision")=="1.18" and d.get("race_revision")=="1.19" and d.get("character_revision")=="1.20" and d.get("sp_revision")=="1.21" and d.get("cinema_revision")=="1.22" and d["version"]=="1.22"); assert os.environ["VERSION"]!="1.17" or (d.get("rush_change_button_removed") is True and d.get("rush113_sha256")=="89fff649b9460af1cb147aa910c80ecfd3b2d9268b4fbc60c841bc813b52350b")'
       - name: Install Chromium
         run: |
           sudo apt-get update -qq
