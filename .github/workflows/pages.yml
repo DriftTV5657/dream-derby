@@ -14,7 +14,7 @@ permissions:
   id-token: write
 concurrency:
   group: dream-derby-pages
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   approved:
     if: ${{ github.event_name != 'workflow_run' || ((github.event.workflow_run.id == 48081935014 || github.event.workflow_run.id == 48094036965 || github.event.workflow_run.id == 48103296993 || github.event.workflow_run.id == 48114545282 || github.event.workflow_run.id == 48117788928 || github.event.workflow_run.id == 48229748647 || github.event.workflow_run.id == 48459618915) && github.event.workflow_run.conclusion == 'success') }}
