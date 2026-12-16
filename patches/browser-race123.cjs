@@ -50,7 +50,7 @@ fs.mkdirSync('qa',{recursive:true});const rows=[];
     a.equal(new Set(nine.map(v=>v[2])).size,9);
     await p.evaluate(()=>{$('motion09').checked=true;document.body.classList.add('motion09');$('motion09').dispatchEvent(new Event('change'));});
     await show({mark:'残り200m',title:'最終直線'});await ready('final');await p.waitForTimeout(100);
-    const still1=(await read()).poses,still2=await p.waitForTimeout(200).then(read);a(still1.every(v=>v.still));a.deepEqual(still1.map(v=>v.fore),still2.map(v=>v.fore));
+    const still1=(await read()).poses;await p.waitForTimeout(200);const still2=(await read()).poses;a(still1.every(v=>v.still));a.deepEqual(still1.map(v=>v.fore),still2.map(v=>v.fore));
     const photo=await show({mark:'',shot:'finish',title:'写真判定',sub:'着順確定までお待ちください'});await ready('photo');a((await read()).poses.every(v=>v.still));
     await p.evaluate(()=>movieOff10());a.equal(await p.evaluate(()=>DD123Info().film),null);
     // Normal three-horse stage uses its own layer with the same articulated rig.
