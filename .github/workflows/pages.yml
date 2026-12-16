@@ -31,13 +31,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          for id in 49482332572 48459618915 48229748647 48117788928 48114545282 48103296993 48094036965 48081935014; do
+          for id in 49692310433 49482332572 48459618915 48229748647 48117788928 48114545282 48103296993 48094036965 48081935014; do
             gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" > "/tmp/run-$id.json"
             gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/artifacts" > "/tmp/artifacts-$id.json"
           done
           python3 - <<'PY'
           import os,json,re
           candidates=[
+              (49692310433,'05c97d151d3d95dd068dc59ff13388120ca54663','cabinet117-preview','1.17'),
               (49482332572,'17ce6ce1e7fd9911b4749db3d57b852c7a056d0a','world116-focused-candidate','1.16'),
               (48459618915,'6e6d60d7114642bfb6aceef297105ec1ccae3d90','music115-candidate','1.15'),
               (48229748647,'c83aec82677ec6209962964c58e052e33f17e1e4','freeze116-candidate','1.14.2'),
@@ -59,6 +60,8 @@ jobs:
                       continue
                   a=[a for a in json.load(open(f'/tmp/artifacts-{run}.json'))['artifacts'] if a['name']==name and not a['expired']]
                   assert len(a)==1 and re.fullmatch(r'sha256:[0-9a-f]{64}',a[0]['digest'])
+                  if version=='1.17':
+                      assert a[0]['id']==16952035662 and a[0]['digest']=='sha256:ff6ff20085cefc1f40e2f05541a41e99c26cf97313979b1884d3b7828dfc95bb'
                   if version=='1.16':
                       assert a[0]['id']==16850698946 and a[0]['digest']=='sha256:46f26f20ae70f0a79d08b34e9d43e8128ca2a9a858b430af6c215f45c12475ff'
                   f.write('ready=true\nartifact='+str(a[0]['id'])+'\ndigest='+a[0]['digest'][7:]+'\nversion='+version+'\nrun='+str(run)+'\n')
@@ -89,11 +92,33 @@ jobs:
           unzip -tq /tmp/site.zip
           mkdir site
           unzip -q /tmp/site.zip -d site
+          if [ "$VERSION" = '1.17' ]; then
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16850698946/zip" > /tmp/world-base.zip
+            echo '46f26f20ae70f0a79d08b34e9d43e8128ca2a9a858b430af6c215f45c12475ff  /tmp/world-base.zip' | sha256sum -c -
+            python3 - <<'PY'
+          import zipfile,re
+          from pathlib import Path
+          with zipfile.ZipFile('/tmp/world-base.zip') as b,zipfile.ZipFile('/tmp/site.zip') as c:
+              bf={n for n in b.namelist() if not n.endswith('/')}
+              cf={n for n in c.namelist() if not n.endswith('/')}
+              assert cf==bf|{'cabinet117-shell.js'}, (cf-bf,bf-cf)
+              for n in bf-{'index.html','cabinet116.js'}:
+                  assert b.read(n)==c.read(n),n
+              original=b.read('index.html').decode().replace('\r\n','\n')
+              assert original.count('</body>')==1
+              assert c.read('index.html').decode()==original.replace('</body>','<script src="cabinet117-shell.js"></script></body>')
+              def norm(s):
+                  s=re.sub(r' /\* (?:On small screens put the LCD|Keep the LCD physically embedded).*?\*/',' LCD_COMMENT',s,flags=re.S)
+                  return re.sub(r' \.dg116 \.board\{display:(?:flex|block);.*?\n \.dg116 \.board \.lcd\{[^}]+\}(?:\n \.dg116 \.board \.lcdtop\{padding:2px 3px;gap:2px\})?',' LCD_GEOMETRY',s,flags=re.S)
+              assert norm(b.read('cabinet116.js').decode())==norm(c.read('cabinet116.js').decode())
+          print('Verified unchanged game scripts, media, voice and audio. Only approved cabinet presentation additions differ.')
+          PY
+          fi
           test -s site/reach111.js
           test -s site/reach110.js
           test -f site/.nojekyll
           test -s site/NEMO-CREDIT.txt
-          if [ "$VERSION" = '1.11.1' ] || [ "$VERSION" = '1.13' ] || [ "$VERSION" = '1.14' ] || [ "$VERSION" = '1.14.1' ] || [ "$VERSION" = '1.14.2' ] || [ "$VERSION" = '1.15' ] || [ "$VERSION" = '1.16' ]; then
+          if [ "$VERSION" = '1.11.1' ] || [ "$VERSION" = '1.13' ] || [ "$VERSION" = '1.14' ] || [ "$VERSION" = '1.14.1' ] || [ "$VERSION" = '1.14.2' ] || [ "$VERSION" = '1.15' ] || [ "$VERSION" = '1.16' ] || [ "$VERSION" = '1.17' ]; then
             test -s site/assets/theme16_new_song.ogg
             test -s site/assets/opening16_new_song.webm
             grep -Fq 'VOICEVOX:春日部つむぎ' site/SONG-CREDIT.txt
@@ -103,7 +128,7 @@ jobs:
             test ! -e site/assets/theme16_new_song.ogg
             test ! -e site/assets/opening16_new_song.webm
           fi
-          if [ "$VERSION" = '1.13' ] || [ "$VERSION" = '1.14' ] || [ "$VERSION" = '1.14.1' ] || [ "$VERSION" = '1.14.2' ] || [ "$VERSION" = '1.15' ] || [ "$VERSION" = '1.16' ]; then
+          if [ "$VERSION" = '1.13' ] || [ "$VERSION" = '1.14' ] || [ "$VERSION" = '1.14.1' ] || [ "$VERSION" = '1.14.2' ] || [ "$VERSION" = '1.15' ] || [ "$VERSION" = '1.16' ] || [ "$VERSION" = '1.17' ]; then
             test -s site/rush113.js
             test -s site/dialogue112.js
             grep -Fq 'INSTANT_777_RATE=0.005' site/rush113.js
@@ -113,7 +138,7 @@ jobs:
             done
             rm -f site/candidate.json
           fi
-          if [ "$VERSION" = '1.14' ] || [ "$VERSION" = '1.14.1' ] || [ "$VERSION" = '1.14.2' ] || [ "$VERSION" = '1.15' ] || [ "$VERSION" = '1.16' ]; then
+          if [ "$VERSION" = '1.14' ] || [ "$VERSION" = '1.14.1' ] || [ "$VERSION" = '1.14.2' ] || [ "$VERSION" = '1.15' ] || [ "$VERSION" = '1.16' ] || [ "$VERSION" = '1.17' ]; then
             test -s site/CHARACTER-SONG-LYRICS.txt
             grep -Fq 'VOICEVOX:春日部つむぎ' site/CHARACTER-SONG-CREDIT.txt
             grep -Fq 'VOICEVOX:波音リツ' site/CHARACTER-SONG-CREDIT.txt
@@ -130,7 +155,7 @@ jobs:
               assert hashlib.sha256(f.read_bytes()).hexdigest()==r['sha256']
           PY
           fi
-          if [ "$VERSION" = '1.14.1' ] || [ "$VERSION" = '1.14.2' ] || [ "$VERSION" = '1.15' ] || [ "$VERSION" = '1.16' ]; then
+          if [ "$VERSION" = '1.14.1' ] || [ "$VERSION" = '1.14.2' ] || [ "$VERSION" = '1.15' ] || [ "$VERSION" = '1.16' ] || [ "$VERSION" = '1.17' ]; then
             test -s site/recovery115.js
             grep -Fq 'recovery115.js' site/index.html
             grep -Fq 'dd115Reset' site/recovery115.js
@@ -142,14 +167,19 @@ jobs:
             grep -Fq "安定性修正版 v1.14.2" site/index.html
             grep -Fq "localStorage.removeItem('dd-v03')" site/recovery115.js
           fi
-          if [ "$VERSION" = '1.15' ] || [ "$VERSION" = '1.16' ]; then
-            if [ "$VERSION" = '1.16' ]; then
+          if [ "$VERSION" = '1.15' ] || [ "$VERSION" = '1.16' ] || [ "$VERSION" = '1.17' ]; then
+            if [ "$VERSION" = '1.16' ] || [ "$VERSION" = '1.17' ]; then
               grep -Fq 'DREAM GATE 筐体刷新 v1.16' site/index.html
               test -s site/cabinet116.js
               test -s site/world116-rules.js
               grep -Fq 'world116-rules.js' site/index.html
               grep -Fq 'worldTier()' site/index.html
               node site/world116-rules.js
+              if [ "$VERSION" = '1.17' ]; then
+                test -s site/cabinet117-shell.js
+                grep -Fq 'cabinet117-shell.js' site/index.html
+                node --check site/cabinet117-shell.js
+              fi
             else
               grep -Fq 'キャラクター選択・新楽曲 v1.15' site/index.html
             fi
@@ -187,7 +217,16 @@ jobs:
                   assert f.is_file() and f.stat().st_size>44,f
                   paths.append(str(f))
           assert len(paths)==len(set(paths))==455
-          (p/'release.json').write_text(json.dumps({'version':os.environ['VERSION'],'validated_run':int(os.environ['RUN']),'artifact_id':int(os.environ['ARTIFACT']),'sha256':os.environ['DIGEST']})+'\n')
+          meta={'version':os.environ['VERSION'],'validated_run':int(os.environ['RUN']),'artifact_id':int(os.environ['ARTIFACT']),'sha256':os.environ['DIGEST']}
+          if os.environ['VERSION']=='1.17':
+              f=p/'index.html'
+              old=f.read_text()
+              label='DREAM GATE 筐体刷新 v1.16'
+              assert old.count(label)==1
+              assert old.count('<script src="cabinet117-shell.js"></script>')==1
+              f.write_text(old.replace(label,'DREAM GATE 黄金馬筐体 v1.17'))
+              meta['cabinet_commit']='05c97d151d3d95dd068dc59ff13388120ca54663'
+          (p/'release.json').write_text(json.dumps(meta)+'\n')
           PY
       - name: Checkout exact LCD alignment correction and updated tests
         if: ${{ needs.approved.outputs.version == '1.16' }}
@@ -242,6 +281,42 @@ jobs:
             lcd-fix-source/*.png
             lcd-fix-source/*results.json
           if-no-files-found: ignore
+      - name: Checkout exact approved cabinet and regression tests
+        if: ${{ needs.approved.outputs.version == '1.17' }}
+        uses: actions/checkout@v4
+        with:
+          ref: 05c97d151d3d95dd068dc59ff13388120ca54663
+          path: cabinet-release-source
+      - uses: actions/setup-node@v4
+        if: ${{ needs.approved.outputs.version == '1.17' }}
+        with:
+          node-version: '22'
+      - name: Pre-deploy full cabinet, WORLD and recovery regression
+        if: ${{ needs.approved.outputs.version == '1.17' }}
+        working-directory: cabinet-release-source
+        timeout-minutes: 25
+        run: |
+          set -eu
+          sudo apt-get update -qq
+          sudo apt-get install -y fonts-noto-cjk
+          npm install --no-save --ignore-scripts playwright@1.56.1
+          npx playwright install chromium
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory ../site >/tmp/cabinet-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8765/ -o /dev/null
+          export SITE_URL=http://127.0.0.1:8765/
+          node patches/browser-cabinet117.cjs
+          node patches/browser-world116.cjs
+          node patches/browser115.cjs
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() && needs.approved.outputs.version == '1.17' }}
+        with:
+          name: cabinet117-predeploy-qa
+          path: |
+            cabinet-release-source/*.png
+            cabinet-release-source/*results.json
+          if-no-files-found: ignore
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
@@ -258,7 +333,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.approved.outputs.version == '1.16' && '90eb466d847e4b1cf32292397417464451c4dac5' || github.sha }}
+          ref: ${{ needs.approved.outputs.version == '1.17' && '05c97d151d3d95dd068dc59ff13388120ca54663' || needs.approved.outputs.version == '1.16' && '90eb466d847e4b1cf32292397417464451c4dac5' || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -271,6 +346,8 @@ jobs:
           python3 -c 'import json,os; d=json.load(open("/tmp/release.json")); assert d["version"]==os.environ["VERSION"] and d["validated_run"]==int(os.environ["RUN"])'
       - name: Install Chromium
         run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y fonts-noto-cjk
           npm install --no-save --ignore-scripts playwright@1.56.1
           npx playwright install chromium
       - name: Verify deployed release
@@ -278,6 +355,12 @@ jobs:
           SITE_URL: https://drifttv5657.github.io/dream-derby/
         run: |
           set -eu
+          if [ "${{ needs.approved.outputs.version }}" = '1.17' ]; then
+            node patches/browser-cabinet117.cjs
+            node patches/browser-world116.cjs
+            node patches/browser115.cjs
+            exit 0
+          fi
           if [ "${{ needs.approved.outputs.version }}" = '1.16' ]; then
             node patches/browser-world116.cjs
             node patches/browser-cabinet116.cjs
@@ -328,4 +411,5 @@ jobs:
             select115-results.json
             world116-results.json
             cabinet116-results.json
+            cabinet117-results.json
           if-no-files-found: ignore
