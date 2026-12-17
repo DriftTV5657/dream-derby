@@ -364,7 +364,7 @@ jobs:
           # Keep the original predetermined outcome and durations. Reframe the finish without adding a new draw.
           one("move([70,68,67],1.4);await sleep(1450);","move([70,68,67],1.4);await sleep(1450);")
           one("await waitPush();$('push').classList.remove('heat07');raceHud(name,'FINISH');","await waitPush();$('push').classList.remove('heat07');raceHud(name,'FINISH');")
-          one('</body></html>','<script src="quality118.js?rev=2"></script></body></html>')
+          one('</body></html>','<script src="quality118.js?rev=1"></script></body></html>')
           h.write_text(s)
           r=p/'recovery115.js';t=r.read_text()
           assert t.count("'dd-v03'")==1 and t.count("'dd115-recovery-once'")==1
@@ -559,7 +559,7 @@ jobs:
           import hashlib,json
           p=Path('site')
           f=p/'index.html';s=f.read_text()
-          for a,b in [('P ドリームダービー | v1.23.1','P ドリームダービー | v1.23.2'),('DREAM GATE v1.23.1','DREAM GATE v1.23.2')]:
+          for a,b in [('P ドリームダービー | v1.23.1','P ドリームダービー | v1.23.2'),('DREAM GATE v1.23.1','DREAM GATE v1.23.2'),('quality118.js?rev=1','quality118.js?rev=2')]:
               assert s.count(a)==1
               s=s.replace(a,b)
           f.write_text(s)
