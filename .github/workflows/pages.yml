@@ -1,5 +1,5 @@
 name: Dream Derby Pages
-# v1.23.1: original character artwork restoration, subtle motion, ground framing, readable hooves and reduced-motion regression
+# v1.23.2: fix clipped developer/settings sidebar; preserve all artwork and previous race motion
 on:
   workflow_dispatch:
   workflow_run:
@@ -364,7 +364,7 @@ jobs:
           # Keep the original predetermined outcome and durations. Reframe the finish without adding a new draw.
           one("move([70,68,67],1.4);await sleep(1450);","move([70,68,67],1.4);await sleep(1450);")
           one("await waitPush();$('push').classList.remove('heat07');raceHud(name,'FINISH');","await waitPush();$('push').classList.remove('heat07');raceHud(name,'FINISH');")
-          one('</body></html>','<script src="quality118.js?rev=1"></script></body></html>')
+          one('</body></html>','<script src="quality118.js?rev=2"></script></body></html>')
           h.write_text(s)
           r=p/'recovery115.js';t=r.read_text()
           assert t.count("'dd-v03'")==1 and t.count("'dd115-recovery-once'")==1
@@ -435,6 +435,9 @@ jobs:
            <div class="dd118-secondary"><button type="button" id="dd118Pause">保留停止</button><button type="button" id="dd118Board">盤面へ</button></div>
            <small class="dd118-shortkeys">F：発射／停止　P：保留　Esc：全停止　Space：PUSH</small>`;
            const scroll=mk('div','dd118-sidebar-scroll');scroll.append(...side.children);side.append(q,scroll);
+           scroll.tabIndex=0;scroll.setAttribute('role','region');scroll.setAttribute('aria-label','遊技データ・設定・演出鑑賞');
+           // Keep the newly opened top-level panel and its first controls in view.
+           scroll.addEventListener('toggle',e=>{const d=e.target;if(d.parentElement!==scroll||!d.open||!matchMedia('(min-width:1001px)').matches)return;requestAnimationFrame(()=>{if(d.open&&d.isConnected)scroll.scrollTop+=d.getBoundingClientRect().top-scroll.getBoundingClientRect().top-4;});},true);
            $('dd118Start').onclick=()=>{$('start').click();sync();};
            $('dd118Push').onclick=()=>{$('push').click();sync();};
            $('dd118Pause').onclick=()=>{$('pause').click();sync();};
@@ -508,8 +511,8 @@ jobs:
            #movie10[data-q118=finish] .mback{animation:none!important;filter:brightness(.84)}
            .motion09 #race .runner,.motion09 #movie10 *{animation:none!important;transition:none!important}
            @media(min-width:1001px){.wrap:has(.dg118){width:min(100%,1240px)}.layout:has(.dg118){grid-template-columns:minmax(0,770px) minmax(280px,320px);gap:18px}
-           .layout .side{display:flex;position:sticky;top:10px;max-height:calc(100dvh - 20px);overflow:hidden;padding:1px 3px 5px}.dd118-sidebar-scroll{overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;overscroll-behavior:contain;min-height:0;flex:1;padding:1px 2px 8px}.dd118-sidebar-scroll>*{flex-shrink:0}
-           .dd118-quick{position:relative;z-index:12;flex-shrink:0}.side> *{flex-shrink:0}}
+           .layout .side{display:flex;position:sticky;top:10px;height:calc(100dvh - 20px);max-height:calc(100dvh - 20px);overflow:hidden;padding:1px 3px 5px}.layout .side>.dd118-sidebar-scroll{overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:#a68b59 #182820;overscroll-behavior:contain;min-height:0;flex:1 1 0px;padding:1px 2px 8px}.dd118-sidebar-scroll>*{flex-shrink:0}
+           .dd118-quick{position:relative;z-index:12;flex:0 0 auto}}
            @media(max-width:1000px){html{scroll-padding-bottom:165px}body{padding-bottom:165px}.dd118-quick{position:fixed!important;left:0;right:0;bottom:0;width:100%!important;z-index:100;padding:6px 9px calc(6px + env(safe-area-inset-bottom))!important;border-radius:10px 10px 0 0}
            .dd118-title{display:none}.dd118-status{margin:0 0 4px}.dd118-quick button{min-height:34px;font-size:12px;padding:5px}.dd118-strength{margin-top:4px}.dd118-secondary{margin-top:4px}.dd118-secondary button{min-height:27px;padding:3px}.dd118-shortkeys{display:none}.dd118-test-tag{padding:3px;margin-bottom:2px}
            .layout .side{display:flex}.side .panel{overflow:hidden}}
@@ -551,6 +554,26 @@ jobs:
           cp race119-source/patches/race123.js site/race123.js
           python3 race119-source/patches/patch123.py site
           node --check site/race123.js
+          python3 - <<'PYMENU'
+          from pathlib import Path
+          import hashlib,json
+          p=Path('site')
+          f=p/'index.html';s=f.read_text()
+          for a,b in [('P ドリームダービー | v1.23.1','P ドリームダービー | v1.23.2'),('DREAM GATE v1.23.1','DREAM GATE v1.23.2')]:
+              assert s.count(a)==1
+              s=s.replace(a,b)
+          f.write_text(s)
+          m=p/'release.json';d=json.loads(m.read_text())
+          assert d['version']=='1.23.1' and d['original_race_art'] is True
+          d.update(version='1.23.2',menu_revision='1.23.2')
+          m.write_text(json.dumps(d,ensure_ascii=False)+'\n')
+          art=sorted(x for x in (p/'assets').glob('*') if x.is_file() and x.name.startswith(('race12_','rear14_','backangle15_')))
+          h=hashlib.sha256()
+          for x in art:
+              h.update(x.name.encode()+b'\0'+hashlib.sha256(x.read_bytes()).digest())
+          assert len(art)==36 and h.hexdigest()=='53f7fa2b098acd7d2155e9b8bc49ffe2a0b181bd9ab93b1257808d082524d6bd'
+          print('All 36 original race images are byte-identical')
+          PYMENU
       - name: Checkout exact approved cabinet and regression tests
         if: ${{ needs.approved.outputs.version == '1.17' }}
         uses: actions/checkout@v4
@@ -620,20 +643,80 @@ jobs:
           }
           }finally{await b.close();fs.writeFileSync('qa/quality118-results.json',JSON.stringify(rows,null,2))}})().catch(e=>{console.error(e);process.exitCode=1})
           JS
+          cat > menu124.cjs <<'JSMENU'
+          const { chromium }=require('playwright'),a=require('node:assert/strict'),fs=require('node:fs');
+          fs.mkdirSync('qa',{recursive:true});
+          (async()=>{
+           const b=await chromium.launch({headless:true});const rows=[];
+           try{for(const viewport of [{width:1440,height:900},{width:1280,height:720},{width:390,height:844}]){
+            const p=await b.newPage({viewport});const errors=[];p.on('pageerror',e=>errors.push(String(e)));
+            await p.goto(process.env.SITE_URL,{waitUntil:'load'});
+            a.equal(await p.title(),'P ドリームダービー | v1.23.2');
+            const gallery=p.locator('summary').filter({hasText:/^演出鑑賞・開発用$/});
+            const settings=p.locator('summary').filter({hasText:/^遊技設定$/});
+            const diagnostics=p.locator('summary').filter({hasText:/^盤面チェック（今回）$/});
+            const original=await p.evaluate(()=>JSON.stringify({state,queue,fired,paidBalls}));
+            a(!await p.locator('#demoReach').isVisible());
+            await gallery.click();
+            await p.waitForFunction(()=>[...document.querySelectorAll('summary')].find(e=>e.textContent==='演出鑑賞・開発用').parentElement.open);
+            const desktop=viewport.width>=1001;
+            if(desktop){
+             await p.waitForFunction(()=>{const x=document.querySelector('.dd118-sidebar-scroll');const b=$('demoReach').getBoundingClientRect(),r=x.getBoundingClientRect();return x.scrollHeight>x.clientHeight+200&&b.top>=r.top-1&&b.bottom<=r.bottom;});
+             const geom=await p.evaluate(()=>{const side=document.querySelector('aside.side').getBoundingClientRect(),e=document.querySelector('.dd118-sidebar-scroll'),r=e.getBoundingClientRect(),q=$('dd118Quick').getBoundingClientRect();return {height:r.height,total:e.scrollHeight,bottom:r.bottom,sideBottom:side.bottom,quickBottom:q.bottom,top:r.top};});
+             a(geom.height>100&&geom.total>geom.height&&geom.bottom<=geom.sideBottom+1&&geom.top>=geom.quickBottom-1,JSON.stringify(geom));
+             const r=await p.locator('.dd118-sidebar-scroll').boundingBox();
+             const before=await p.locator('.dd118-sidebar-scroll').evaluate(e=>e.scrollTop);
+             await p.mouse.move(r.x+r.width*.55,r.y+r.height*.55);await p.mouse.wheel(0,1150);
+             await p.waitForFunction(v=>document.querySelector('.dd118-sidebar-scroll').scrollTop>v+100,before);
+            }
+            // Open nested developer sections and verify that every rendered action can
+            // actually be scrolled into the unobscured viewport, not merely in the DOM.
+            const reach=await p.evaluate(()=>{
+             const g=[...document.querySelectorAll('summary')].find(e=>e.textContent==='演出鑑賞・開発用').parentElement;
+             const nested=[...g.querySelectorAll('details')];nested.forEach(d=>d.open=true);
+             return nested.length;
+            });
+            const checked=await p.evaluate(()=>{
+             const g=[...document.querySelectorAll('summary')].find(e=>e.textContent==='演出鑑賞・開発用').parentElement;
+             const nodes=[...g.querySelectorAll('button,select,input:not([type=hidden])')].filter(e=>e.checkVisibility({checkOpacity:true,checkVisibilityCSS:true})&&e.getBoundingClientRect().width>0&&e.getBoundingClientRect().height>0);
+             const missing=[];
+             for(const el of nodes){
+              el.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
+              const r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,at=document.elementFromPoint(x,y);
+              if(!(at===el||el.contains(at)||at?.contains(el)))missing.push({id:el.id||el.textContent.trim().slice(0,25),at:at?.id||at?.tagName,y:Math.round(y)});
+             }
+             return {total:nodes.length,missing};
+            });
+            a(checked.total>=90,JSON.stringify(checked));a.deepEqual(checked.missing,[],JSON.stringify({viewport,checked}));
+            await p.locator('#devMode').scrollIntoViewIfNeeded();a(await p.locator('#devMode').isEnabled());
+            await gallery.scrollIntoViewIfNeeded();await p.locator('#demoReach').scrollIntoViewIfNeeded();
+            await p.screenshot({path:'qa/DreamGate_1232_Developer_'+viewport.width+'.png'});
+            await gallery.click();a(!await p.locator('#demoReach').isVisible());
+            await settings.click();a(await p.locator('#sound').isVisible());
+            await p.locator('#sound').scrollIntoViewIfNeeded();await settings.click();
+            await diagnostics.click();a(await p.locator('#leftHits').isVisible());await p.locator('#leftHits').scrollIntoViewIfNeeded();await diagnostics.click();
+            a.equal(await p.evaluate(()=>JSON.stringify({state,queue,fired,paidBalls})),original);
+            a.deepEqual(errors,[]);
+            rows.push({viewport,reachable:checked.total,nestedSections:reach,developerSwitch:true,settings:true,diagnostics:true,wheel:desktop,recordsUnchanged:true,errors});console.log(JSON.stringify(rows.at(-1)));await p.close();
+           }}finally{await b.close();fs.writeFileSync('qa/menu124-results.json',JSON.stringify(rows,null,2))}
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          JSMENU
+          node menu124.cjs
           cp ../race119-source/patches/browser-race123.cjs race123.cjs
+          sed -i 's/ドリームダービー | v1.23.1/ドリームダービー | v1.23.2/g' race123.cjs
           node race123.cjs
           cp ../race119-source/patches/browser-race122.cjs race122.cjs
-          sed -i 's/ドリームダービー | v1.22/ドリームダービー | v1.23.1/g' race122.cjs
+          sed -i 's/ドリームダービー | v1.22/ドリームダービー | v1.23.2/g' race122.cjs
           node race122.cjs
           node quality118.cjs
           cp ../race119-source/patches/browser-race119.cjs race119.cjs
-          sed -i 's/ドリームダービー | v1.19/ドリームダービー | v1.23.1/g' race119.cjs
+          sed -i 's/ドリームダービー | v1.19/ドリームダービー | v1.23.2/g' race119.cjs
           node race119.cjs
           cp ../race119-source/patches/browser-character120.cjs character120.cjs
-          sed -i 's/ドリームダービー | v1.20/ドリームダービー | v1.23.1/g' character120.cjs
+          sed -i 's/ドリームダービー | v1.20/ドリームダービー | v1.23.2/g' character120.cjs
           node character120.cjs
           cp ../race119-source/patches/browser-sp121.cjs sp121.cjs
-          sed -i 's/ドリームダービー | v1.21/ドリームダービー | v1.23.1/g' sp121.cjs
+          sed -i 's/ドリームダービー | v1.21/ドリームダービー | v1.23.2/g' sp121.cjs
           node sp121.cjs
           export SITE_URL=http://127.0.0.1:8765/?tools=1
           cat > rush-button-hotfix.cjs <<'JS'
@@ -722,7 +805,7 @@ jobs:
           RUN: ${{ needs.approved.outputs.run }}
         run: |
           curl --retry 8 --retry-delay 5 --retry-all-errors -fsS 'https://drifttv5657.github.io/dream-derby/release.json' | tee /tmp/release.json
-          python3 -c 'import json,os; d=json.load(open("/tmp/release.json")); assert d.get("base_version",d["version"])==os.environ["VERSION"] and d["validated_run"]==int(os.environ["RUN"]); assert os.environ["VERSION"]!="1.17" or (d.get("quality_revision")=="1.18" and d.get("race_revision")=="1.19" and d.get("character_revision")=="1.20" and d.get("sp_revision")=="1.21" and d.get("cinema_revision")=="1.22" and d.get("motion_revision")=="1.23.1" and d.get("articulated_race") is False and d.get("original_race_art") is True and d["version"]=="1.23.1"); assert os.environ["VERSION"]!="1.17" or (d.get("rush_change_button_removed") is True and d.get("rush113_sha256")=="89fff649b9460af1cb147aa910c80ecfd3b2d9268b4fbc60c841bc813b52350b")'
+          python3 -c 'import json,os; d=json.load(open("/tmp/release.json")); assert d.get("base_version",d["version"])==os.environ["VERSION"] and d["validated_run"]==int(os.environ["RUN"]); assert os.environ["VERSION"]!="1.17" or (d.get("quality_revision")=="1.18" and d.get("race_revision")=="1.19" and d.get("character_revision")=="1.20" and d.get("sp_revision")=="1.21" and d.get("cinema_revision")=="1.22" and d.get("motion_revision")=="1.23.1" and d.get("articulated_race") is False and d.get("original_race_art") is True and d.get("menu_revision")=="1.23.2" and d["version"]=="1.23.2"); assert os.environ["VERSION"]!="1.17" or (d.get("rush_change_button_removed") is True and d.get("rush113_sha256")=="89fff649b9460af1cb147aa910c80ecfd3b2d9268b4fbc60c841bc813b52350b")'
       - name: Install Chromium
         run: |
           sudo apt-get update -qq
