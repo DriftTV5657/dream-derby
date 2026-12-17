@@ -1,5 +1,5 @@
 name: Dream Derby Pages
-# v1.23.2: fix clipped developer/settings sidebar; preserve all artwork and previous race motion
+# v1.24: guarantee WORLD at 10 chain wins and retime the original character frames
 on:
   workflow_dispatch:
   workflow_run:
@@ -574,6 +574,11 @@ jobs:
           assert len(art)==36 and h.hexdigest()=='53f7fa2b098acd7d2155e9b8bc49ffe2a0b181bd9ab93b1257808d082524d6bd'
           print('All 36 original race images are byte-identical')
           PYMENU
+          python3 race119-source/patches/patch124.py site
+          node --check site/race124.js
+          node --check site/cabinet116.js
+          node --check site/recovery115.js
+          node site/world116-rules.js
       - name: Checkout exact approved cabinet and regression tests
         if: ${{ needs.approved.outputs.version == '1.17' }}
         uses: actions/checkout@v4
@@ -651,7 +656,7 @@ jobs:
            try{for(const viewport of [{width:1440,height:900},{width:1280,height:720},{width:390,height:844}]){
             const p=await b.newPage({viewport});const errors=[];p.on('pageerror',e=>errors.push(String(e)));
             await p.goto(process.env.SITE_URL,{waitUntil:'load'});
-            a.equal(await p.title(),'P ドリームダービー | v1.23.2');
+            a.equal(await p.title(),'P ドリームダービー | v1.24');
             const gallery=p.locator('summary').filter({hasText:/^演出鑑賞・開発用$/});
             const settings=p.locator('summary').filter({hasText:/^遊技設定$/});
             const diagnostics=p.locator('summary').filter({hasText:/^盤面チェック（今回）$/});
@@ -702,21 +707,25 @@ jobs:
           })().catch(e=>{console.error(e);process.exitCode=1});
           JSMENU
           node menu124.cjs
+          cp ../race119-source/patches/browser-race124.cjs race124.cjs
+          node race124.cjs
+          cp ../race119-source/patches/browser-world124.cjs world124.cjs
+          node world124.cjs
           cp ../race119-source/patches/browser-race123.cjs race123.cjs
-          sed -i 's/ドリームダービー | v1.23.1/ドリームダービー | v1.23.2/g' race123.cjs
+          sed -i 's/ドリームダービー | v1.23.1/ドリームダービー | v1.24/g' race123.cjs
           node race123.cjs
           cp ../race119-source/patches/browser-race122.cjs race122.cjs
-          sed -i 's/ドリームダービー | v1.22/ドリームダービー | v1.23.2/g' race122.cjs
+          sed -i 's/ドリームダービー | v1.22/ドリームダービー | v1.24/g' race122.cjs
           node race122.cjs
           node quality118.cjs
           cp ../race119-source/patches/browser-race119.cjs race119.cjs
-          sed -i 's/ドリームダービー | v1.19/ドリームダービー | v1.23.2/g' race119.cjs
+          sed -i 's/ドリームダービー | v1.19/ドリームダービー | v1.24/g' race119.cjs
           node race119.cjs
           cp ../race119-source/patches/browser-character120.cjs character120.cjs
-          sed -i 's/ドリームダービー | v1.20/ドリームダービー | v1.23.2/g' character120.cjs
+          sed -i 's/ドリームダービー | v1.20/ドリームダービー | v1.24/g' character120.cjs
           node character120.cjs
           cp ../race119-source/patches/browser-sp121.cjs sp121.cjs
-          sed -i 's/ドリームダービー | v1.21/ドリームダービー | v1.23.2/g' sp121.cjs
+          sed -i 's/ドリームダービー | v1.21/ドリームダービー | v1.24/g' sp121.cjs
           node sp121.cjs
           export SITE_URL=http://127.0.0.1:8765/?tools=1
           cat > rush-button-hotfix.cjs <<'JS'
@@ -805,7 +814,7 @@ jobs:
           RUN: ${{ needs.approved.outputs.run }}
         run: |
           curl --retry 8 --retry-delay 5 --retry-all-errors -fsS 'https://drifttv5657.github.io/dream-derby/release.json' | tee /tmp/release.json
-          python3 -c 'import json,os; d=json.load(open("/tmp/release.json")); assert d.get("base_version",d["version"])==os.environ["VERSION"] and d["validated_run"]==int(os.environ["RUN"]); assert os.environ["VERSION"]!="1.17" or (d.get("quality_revision")=="1.18" and d.get("race_revision")=="1.19" and d.get("character_revision")=="1.20" and d.get("sp_revision")=="1.21" and d.get("cinema_revision")=="1.22" and d.get("motion_revision")=="1.23.1" and d.get("articulated_race") is False and d.get("original_race_art") is True and d.get("menu_revision")=="1.23.2" and d["version"]=="1.23.2"); assert os.environ["VERSION"]!="1.17" or (d.get("rush_change_button_removed") is True and d.get("rush113_sha256")=="89fff649b9460af1cb147aa910c80ecfd3b2d9268b4fbc60c841bc813b52350b")'
+          python3 -c 'import json,os; d=json.load(open("/tmp/release.json")); assert d.get("base_version",d["version"])==os.environ["VERSION"] and d["validated_run"]==int(os.environ["RUN"]); assert os.environ["VERSION"]!="1.17" or (d.get("quality_revision")=="1.18" and d.get("race_revision")=="1.19" and d.get("character_revision")=="1.20" and d.get("sp_revision")=="1.21" and d.get("cinema_revision")=="1.22" and d.get("motion_revision")=="1.24" and d.get("world_revision")=="1.24" and d.get("world_promotion_streak")==10 and d.get("retimed_original_frames") is True and d.get("articulated_race") is False and d.get("original_race_art") is True and d.get("menu_revision")=="1.23.2" and d["version"]=="1.24"); assert os.environ["VERSION"]!="1.17" or (d.get("rush_change_button_removed") is True and d.get("rush113_sha256")=="89fff649b9460af1cb147aa910c80ecfd3b2d9268b4fbc60c841bc813b52350b")'
       - name: Install Chromium
         run: |
           sudo apt-get update -qq
@@ -858,7 +867,9 @@ jobs:
             export SITE_URL="https://drifttv5657.github.io/dream-derby/?tools=1"
             node rush-button-hotfix.cjs
             node patches/browser-cabinet117.cjs
-            node patches/browser-world116.cjs
+            cp patches/browser-world116.cjs browser-world116-v124.cjs
+            sed -i 's/state.streak=8;/state.streak=9;/g;s/assert.equal(a.streak,9)/assert.equal(a.streak,10)/g' browser-world116-v124.cjs
+            node browser-world116-v124.cjs
             node patches/browser115.cjs
             exit 0
           fi
